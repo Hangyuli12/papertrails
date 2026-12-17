@@ -119,7 +119,7 @@ async function boot() {
   }
 
   // ?stats=1: a small read-out (frames per second, time in update / render, pixels) to see where a slow device spends its frame
-  const stats = params.get('stats') === '1' ? createStats(renderer, quality) : null;
+  const stats = params.get('stats') === '1' ? createStats(renderer, quality, { scene, post, lights }) : null;
   const loop = createLoop(stats ? { update: (dt) => stats.time('update', () => update(dt)), render: (dt) => stats.time('render', () => render(dt)) } : { update, render });
 
   // ---- resize -----------------------------------------------------------------------------------

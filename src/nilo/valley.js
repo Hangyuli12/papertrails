@@ -94,7 +94,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   const autoQ = settings.quality !== 'high' && !new URLSearchParams(location.search).has('debug');
   let lastT = 0; let frameMs = 16; let slowFor = 0; let warm = 0;
   function watchFrameRate() {
-    if (!autoQ) return;
+    if (!autoQ || window.__ptTesting) return; // the ?stats=1 test sets its own sizes
     const now = performance.now();
     const d = now - lastT; lastT = now;
     if (d <= 0 || d > 500 || document.hidden) return; // first frame, a hitch, a hidden tab: not a measurement
