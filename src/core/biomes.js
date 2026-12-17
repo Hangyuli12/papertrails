@@ -44,8 +44,14 @@ function vnoise(seed, x, y, k) {
 
 const _d = new Float64Array(BIOMES.length); // nearest site distance per biome (scratch)
 
+// Nilo / Cloud Valley: the whole book is one biome. -1 = off (the original Voronoi layout).
+let FORCED = -1;
+/** Force every cell into one biome ('blossom' ...), or pass null to restore the Voronoi layout. */
+export function forceBiome(id) { FORCED = id == null ? -1 : BIOME_INDEX[id]; }
+
 /** Fills _d with the distance (tiles) from (x, z) to the nearest site of each biome. x, z in TILE units (floats ok). */
 function distances(seed, x, z) {
+  if (FORCED >= 0) { for (let i = 0; i < _d.length; i++) _d[i] = i === FORCED ? 0 : 1e3; return; }
   const wx = x + (vnoise(seed, x / 5.5, z / 5.5, 11) - 0.5) * 3.2;
   const wz = z + (vnoise(seed, x / 5.5, z / 5.5, 12) - 0.5) * 3.2;
   const gx0 = Math.round(wx / BIOME_SITE); const gy0 = Math.round(wz / BIOME_SITE);

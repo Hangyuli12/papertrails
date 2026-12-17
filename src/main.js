@@ -1,5 +1,6 @@
 // Pop-up Atlas composition root.
 // URL params: ?seed=N  ?quality=low|med|high  ?mute=1  ?hint=0  ?night=1  ?life=0  ?animals=0
+import './nilo/setup.js'; // Cloud Valley mode: must stay the first import (re-tunes CONFIG before modules bake it)
 import * as THREE from 'three';
 import { CONFIG, QUALITY, TILE_SIZE } from './core/config.js';
 import { bus } from './core/events.js';
@@ -22,6 +23,7 @@ import { createLife } from './life/life.js';
 import { createAnimals } from './life/animals.js';
 import { createGame } from './game/index.js';
 import { createViews } from './camera/views.js';
+import { createValley } from './nilo/valley.js';
 // Allocation-free two-dimensional length.
 const hypot2 = (a, b) => Math.sqrt(a * a + b * b);
 
@@ -30,7 +32,7 @@ const seedParam = parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isFinite(seedParam) ? seedParam : CONFIG.DEFAULT_SEED;
 const quality = QUALITY[params.get('quality')] ? params.get('quality') : CONFIG.DEFAULT_QUALITY;
 const muted = params.get('mute') === '1';
-const showHint = params.get('hint') !== '0';
+const showHint = false; // Cloud Valley has its own overlay UI (src/nilo/ui.js)
 
 state.seed = seed;
 state.quality = quality;
@@ -62,6 +64,8 @@ async function boot() {
   // Gameplay progress is saved independently for each world seed.
   const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, music, audio, life, assets, materials, seed, quality });
   follow.setAssistGate(game.modal);
+  // Cloud Valley: Nilo, Little Cloud and the story on top of the engine
+  const valley = await createValley({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, audio, music, views });
   // N: day / night, M: music on / off (keys only - no on-screen UI)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -101,6 +105,7 @@ async function boot() {
     if (life) life.update(dt, p, follow.camera);
     if (animals) animals.update(dt);
     game.update(dt);
+    valley.update(dt);
     lights.update(dt, traveller, follow.camera);
     materials.update(dt);
   }
@@ -157,10 +162,13 @@ async function boot() {
   const rl = hypot2(_right.x, _right.z) || 1;
   state.listener.rightX = _right.x / rl; state.listener.rightZ = _right.z / rl;
   if (world.faceCamera) world.faceCamera();
+  valley.cloudSnap();
   if (life) life.update(0, traveller.position, follow.camera);
   lights.update(0, traveller, follow.camera);
   render(0);
   loop.start();
+  // ?debug=1: expose the loop for scripted stepping / stills (tests and screenshots).
+  if (params.get('debug') === '1') window.__pt = { valley, loop, update, render, traveller, follow, controls, world, game, daynight, scene, renderer, views };
 }
 
 boot().catch((err) => {
