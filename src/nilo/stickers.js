@@ -12,7 +12,7 @@ export function createStickers({ scene, cards, props, valley, ui, sfx }) {
   const list = PLACES.map(([x, z], i) => {
     const pos = props.openSpot([x, z], 1).add(new THREE.Vector3(0.3, 0, 0.25));
     const a = createActor(cards, ['cloud_smile', 'cloud_happy'], { name: 'sticker-' + i }).pose(i % 2 ? 'cloud_happy' : 'cloud_smile');
-    a.group.scale.setScalar(0.42);
+    a.group.scale.setScalar(0.3); // smaller than Little Cloud herself
     a.group.position.copy(pos);
     a.group.visible = false;
     scene.add(a.group);
@@ -24,6 +24,8 @@ export function createStickers({ scene, cards, props, valley, ui, sfx }) {
 
   const api = {
     get found() { return count(); },
+    /** Where the stickers still to find are (tests). */
+    get left() { return list.filter((s) => !s.found).map((s) => s.pos); },
     /** Show the stickers that are still to find (free play). */
     show(v) {
       on = v;
@@ -41,7 +43,7 @@ export function createStickers({ scene, cards, props, valley, ui, sfx }) {
           // collected: a little hop up and away
           s.gone -= dt;
           g.position.y += dt * 2.2;
-          g.scale.setScalar(0.42 * Math.max(0.01, s.gone / 0.6));
+          g.scale.setScalar(0.3 * Math.max(0.01, s.gone / 0.6));
           if (s.gone <= 0) g.visible = false;
         } else {
           g.position.y = 0.32 + Math.sin(s.t * 2.1) * 0.06;
