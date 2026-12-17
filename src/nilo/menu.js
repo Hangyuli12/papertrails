@@ -10,26 +10,23 @@ export const CHAPTERS = [
 ];
 const QUALITY = [['auto', 'Auto'], ['low', 'Smooth'], ['med', 'Standard'], ['high', 'Beautiful']];
 
-/** Open the menu. hooks: { onClose(), onChapter(n), onTitle() }. One short page of big buttons; each opens a sub-page. */
+/** Open the menu. hooks: { onClose(), onChapter(n), onTitle() }. Sound and reading controls on the first page; chapters, picture and start over on sub-pages. */
 export function openMenu(ui, hooks) {
   const el = document.createElement('div');
   const unlocked = progress.done ? 5 : Math.max(1, progress.chapter);
   const PAGES = {
-    main: ['Paused', `<div class="list">
-      <button class="nilo-btn" data-do="resume">▶ Keep playing</button>
-      <button class="item" data-go="sound"><i>🔊</i>Sound<u>›</u></button>
-      <button class="item" data-go="reading"><i>📖</i>Reading<u>›</u></button>
-      <button class="item" data-go="picture"><i>🖼️</i>Picture<u>›</u></button>
-      <button class="item" data-go="chapters"><i>📚</i>Chapters<u>›</u></button>
-      <button class="item" data-do="title"><i>🏠</i>Title page</button>
-      <button class="item" data-go="reset"><i>↺</i>Start over<u>›</u></button></div>`],
-    sound: ['Sound', `
-      <div class="row"><label>Music</label><input type="range" min="0" max="1" step="0.05" data-k="music"></div>
-      <div class="row"><label>Sounds</label><input type="range" min="0" max="1" step="0.05" data-k="sfx"></div>
-      <div class="row"><label>Voices</label><input type="range" min="0" max="1" step="0.05" data-k="voice"></div>`],
-    reading: ['Reading', `
+    // the everyday controls sit on the first page; the rarely used ones are one tap away
+    main: ['Paused', `<button class="nilo-btn wide" data-do="resume">▶ Keep playing</button>
+      <div class="row"><label>🎵 Music</label><input type="range" min="0" max="1" step="0.05" data-k="music"></div>
+      <div class="row"><label>🗣️ Voices</label><input type="range" min="0" max="1" step="0.05" data-k="voice"></div>
+      <div class="row"><label>✨ Sounds</label><input type="range" min="0" max="1" step="0.05" data-k="sfx"></div>
       <div class="row">Show the words<button class="toggle" data-t="subtitles" aria-label="Subtitles"></button></div>
-      <div class="row">Turn the page by itself<button class="toggle" data-t="autoAdvance" aria-label="Auto-advance"></button></div>`],
+      <div class="row">Turn the page by itself<button class="toggle" data-t="autoAdvance" aria-label="Auto-advance"></button></div>
+      <div class="grid">
+        <button class="item" data-go="chapters"><i>📚</i>Chapters<u>›</u></button>
+        <button class="item" data-go="picture"><i>🖼️</i>Picture<u>›</u></button>
+        <button class="item" data-do="title"><i>🏠</i>Title page</button>
+        <button class="item" data-go="reset"><i>↺</i>Start over<u>›</u></button></div>`],
     picture: ['Picture', `<div class="seg">${QUALITY.map(([k, l]) => `<button data-q="${k}">${l}</button>`).join('')}</div>
       <p class="note">Smooth is kinder to older phones. Changing it reloads the page.</p>`],
     chapters: ['Chapters', `<div class="chapters">${CHAPTERS.map((c) => `<button data-ch="${c.n}" ${c.n > unlocked ? 'disabled' : ''}><b>${c.n}</b> · ${c.n > unlocked ? '🔒' : c.title}</button>`).join('')}</div>`],

@@ -175,6 +175,11 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-menu .item { display: flex; align-items: center; gap: 12px; width: 100%; border: 2px solid #e5d8c0; background: #fff; border-radius: 16px; padding: 11px 14px; font-size: 19px; color: #5b4632; text-align: left; }
 .nilo-menu .item i { font-style: normal; width: 28px; text-align: center; }
 .nilo-menu .item u { text-decoration: none; margin-left: auto; color: #b9a98e; font-size: 24px; line-height: 1; }
+.nilo-menu .nilo-btn.wide { display: block; width: 100%; margin: 10px 0 14px; }
+.nilo-menu .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.nilo-menu .grid .item { padding: 10px 10px; font-size: 17px; gap: 8px; }
+.nilo-menu .row { margin: 12px 0; }
+.nilo-menu .row label { flex: 0 0 112px; white-space: nowrap; }
 .nilo-menu .back { position: absolute; left: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f3ead9; font-size: 26px; line-height: 1; color: #8b6f52; }
 .nilo-menu .note.big { font-size: 17px; text-align: center; margin: 14px 0; }
 .nilo-menu .row { margin: 16px 0; }
