@@ -5,12 +5,19 @@ import * as THREE from 'three';
 import { loadCards, createActor } from './cards.js';
 import { createProps } from './props.js';
 import { createUI } from './ui.js';
-import { initSfx, setSfxMuted, sfx } from './sfx.js';
+import { initSfx, setSfxMuted, setSfxVolume, sfx, audioCtx } from './sfx.js';
 import { runStory } from './story.js';
+import { voice } from './voice.js';
+import { settings, setSetting, onSetting } from './settings.js';
+import { openMenu } from './menu.js';
+import { createStickers } from './stickers.js';
+import { CONFIG } from '../core/config.js';
 
 const NILO_POSES = ['nilo_idle', 'nilo_run', 'nilo_blow', 'nilo_sigh', 'nilo_puff', 'nilo_oops', 'nilo_hold', 'nilo_happy', 'nilo_shy', 'nilo_sit', 'nilo_fly', 'nilo_cloud'];
 const CLOUD_POSES = ['cloud_smile', 'cloud_sad', 'cloud_ask', 'cloud_happy', 'cloud_scared', 'cloud_gasp', 'cloud_tumble'];
 const HOLD_BIG = 0.38; // seconds held before a puff counts as a big one
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const MUSIC_GAIN = CONFIG.audio.music.gain;
 
 export async function createValley({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, music, views }) {
   const cards = await loadCards(renderer);
@@ -83,6 +90,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   }
 
   let pulseUntil = 0; let pulsePose = null;
+  let idleT = 0; let nudging = false;
   let nightGlow = 0.04;
   const _cam = new THREE.Vector3();
 
@@ -112,8 +120,13 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     stopWalking() { controls.clearTarget(); },
     cloudSnap() { const p = traveller.position; cloudPos.set(p.x + 0.55, p.y + 0.72, p.z - 0.15); },
     get cloudPos() { return cloudPos; },
-    daynight, music, views, follow,
+    daynight, music, views, follow, voice, settings, touch: TOUCH,
     soundOn: true,
+    paused: false,
+    focus: null, // a world point to keep in frame next to Nilo while they talk
+    stickers: null,
+    /** Story hooks for the menu (chapter jumps, title page); set by story.js. */
+    hooks: { onChapter: null, onTitle: null },
     update(dt) {
       clock += dt;
       const cam = follow.camera;
@@ -170,6 +183,26 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
       cloud.update(dt, cam);
 
       props.update(dt, cam);
+      stickers.update(dt, cam);
+
+      // dialogue framing: slide the look target toward whoever Nilo is talking to, so both are in the picture
+      if (valley.focus) {
+        const dx = valley.focus.x - p.x; const dz = valley.focus.z - p.z;
+        const rl = Math.hypot(camRight.x, camRight.z) || 1; const rx = camRight.x / rl; const rz = camRight.z / rl;
+        const r = dx * rx + dz * rz; const u = -(dx * -rz + dz * rx); // ground "up the screen" = right turned 90 degrees
+        views.frame(Math.max(-2.4, Math.min(2.4, r * 0.5)), Math.max(-1, Math.min(1.6, u * 0.4)));
+      } else views.frame(0, 0);
+
+      // a little nudge when nobody has moved for a while during a walk: the star ripples, a tip, the hand
+      const walking = !valley.busy && valley.target && !ui.talking;
+      if (walking && (traveller.speed || 0) < 0.1) idleT += dt; else idleT = 0;
+      const nudge = idleT > 10;
+      if (nudge !== nudging) {
+        nudging = nudge;
+        ui.nudgeMarker(nudge);
+        if (nudge) ui.coach(TOUCH ? 'Tap the ground near the <b>⭐</b> to walk there' : 'Click near the <b>⭐</b>, or walk with <kbd>W A S D</kbd> / arrow keys', 'top');
+        else { ui.coach(null); ui.hand(null); }
+      }
       // night: the cards glow a little (the engine's own lights are tuned for its warm prints)
       nightGlow += ((daynight.night ? 0.42 : 0.04) - nightGlow) * (1 - Math.exp(-dt * 1.2));
       cards.glow(nightGlow);
@@ -191,16 +224,103 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
         const w = window.innerWidth; const h = window.innerHeight;
         let x = (_proj.x * 0.5 + 0.5) * w; let y = (-_proj.y * 0.5 + 0.5) * h;
         if (_proj.z > 1) { x = w - x; y = h - 40; }
-        x = Math.min(w - 40, Math.max(40, x)); y = Math.min(h - 150, Math.max(90, y));
+        x = Math.min(w - 96, Math.max(40, x)); y = Math.min(h - 150, Math.max(130, y)); // clear of the corner buttons
         ui.marker(x, y, true);
+        if (nudging && TOUCH) ui.hand(x + 10, y + 30);
       } else ui.marker(0, 0, false);
     },
   };
   valley.cloudSnap();
 
-  ui.hud(false, {
-    onSound() { valley.soundOn = !valley.soundOn; setSfxMuted(!valley.soundOn); if (music.on !== valley.soundOn) music.toggle(); return valley.soundOn; },
+  const stickers = createStickers({ scene, cards, props, valley, ui, sfx });
+  valley.stickers = stickers;
+
+  // ---- sound levels (settings) and the 🔊 button (mutes everything) ------------------------------------------------
+  function applySound() {
+    const on = valley.soundOn;
+    setSfxMuted(!on);
+    setSfxVolume(settings.sfx);
+    voice.setVolume(on ? settings.voice : 0);
+    CONFIG.audio.music.gain = MUSIC_GAIN * settings.music;
+    if (music.on !== (on && settings.music > 0)) music.toggle(); else if (music.refresh) music.refresh();
+  }
+  applySound();
+  onSetting((k) => { if (k === 'music' || k === 'sfx' || k === 'voice') applySound(); });
+
+  // ---- zoom: + / − buttons, mouse wheel, pinch, + / - keys ----------------------------------------------------------
+  const ZSTEP = 1.22;
+  function zoomTo(z) {
+    const v = views.setZoom(z);
+    ui.zoomLimits(v <= 0.63, v >= 1.74);
+    setSetting('zoom', Math.round(v * 100) / 100);
+  }
+  zoomTo(settings.zoom || 1);
+  const canvas = renderer.domElement;
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    if (valley.paused) return;
+    zoomTo(views.zoom * Math.pow(1.0015, e.deltaY * (e.deltaMode === 1 ? 30 : 1)));
+  }, { passive: false });
+  const fingers = new Map();
+  let pinch = null; let releasing = false;
+  window.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.target !== canvas) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 2) {
+      // second finger: this is a pinch, not a walk. Let go of the first finger's steering, keep this one away from it.
+      e.stopImmediatePropagation();
+      const [a, b] = [...fingers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: views.zoom };
+      releasing = true;
+      for (const id of fingers.keys()) window.dispatchEvent(new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch' }));
+      releasing = false;
+      controls.clearTarget();
+    }
+  }, true);
+  window.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size >= 2) {
+      e.stopImmediatePropagation();
+      const [a, b] = [...fingers.values()];
+      zoomTo(pinch.z * pinch.d / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)));
+    }
+  }, true);
+  const lift = (e) => { if (releasing) return; fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; };
+  window.addEventListener('pointerup', lift, true);
+  window.addEventListener('pointercancel', lift, true);
+
+  // ---- the ⚙️ menu pauses the game ------------------------------------------------------------------------------------
+  let closeMenu = null;
+  function menu() {
+    if (closeMenu) { const c = closeMenu; closeMenu = null; c(); resume(); return; }
+    valley.paused = true;
+    const ctx = audioCtx();
+    if (ctx && ctx.state === 'running') ctx.suspend();
+    closeMenu = openMenu(ui, {
+      onClose: () => { closeMenu = null; resume(); },
+      onChapter: (n) => { closeMenu = null; resume(); valley.hooks.onChapter && valley.hooks.onChapter(n); },
+      onTitle: () => { closeMenu = null; resume(); valley.hooks.onTitle && valley.hooks.onTitle(); },
+    });
+  }
+  function resume() {
+    valley.paused = false;
+    const ctx = audioCtx();
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  }
+  valley.menu = menu;
+  ui.onHud({
+    onSound() { valley.soundOn = !valley.soundOn; applySound(); return valley.soundOn; },
     onSun() { daynight.toggle(); return daynight.night; },
+    onMenu: menu,
+    onZoom: (dir) => zoomTo(views.zoom * (dir < 0 ? 1 / ZSTEP : ZSTEP)),
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'Escape' && !document.querySelector('.nilo-page')) menu();
+    else if (valley.paused) return;
+    else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomTo(views.zoom / ZSTEP);
+    else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomTo(views.zoom * ZSTEP);
   });
 
   // the story runs on its own; it only talks to the valley API above

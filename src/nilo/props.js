@@ -202,7 +202,7 @@ export function createProps({ scene, cards, world, wfc, traveller }) {
   let clock = 0;
 
   const props = {
-    at, mill, hat, family, dandelions, ladybug, hatTree, sailsPivot, puff, releaseSeeds, seedTo, BOUNDS,
+    at, mill, hat, family, dandelions, ladybug, hatTree, sailsPivot, puff, releaseSeeds, seedTo, BOUNDS, openSpot,
     /** Spin the sails up (strength 0..1). */
     spinSails(k) { sailBoost = Math.max(sailBoost, k); },
     update(dt, camera) {

@@ -4,6 +4,9 @@ let ctx = null;
 let out = null;
 let noise = null;
 let muted = false;
+let volume = 0.9;
+const level = () => (muted ? 0 : 0.78 * volume);
+export const audioCtx = () => ctx;
 
 export function initSfx() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -11,7 +14,7 @@ export function initSfx() {
   if (!AC) return;
   ctx = new AC();
   out = ctx.createGain();
-  out.gain.value = 0.7;
+  out.gain.value = level();
   out.connect(ctx.destination);
   const len = ctx.sampleRate * 2;
   noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -20,7 +23,8 @@ export function initSfx() {
   for (let i = 0; i < len; i++) { b = b * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = b; }
 }
 
-export function setSfxMuted(m) { muted = m; if (out) out.gain.value = m ? 0 : 0.7; }
+export function setSfxMuted(m) { muted = m; if (out) out.gain.value = level(); }
+export function setSfxVolume(v) { volume = v; if (out) out.gain.value = level(); }
 
 function air(dur, { from = 600, to = 1600, q = 0.8, gain = 0.5, attack = 0.05 } = {}) {
   if (!ctx || muted) return;

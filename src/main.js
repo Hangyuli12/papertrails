@@ -86,6 +86,7 @@ async function boot() {
   const _right = new THREE.Vector3();
 
   function update(dt) {
+    if (valley.paused) return; // Cloud Valley menu open: the page stands still
     state.time = loop.time;
     state.frame = loop.frame;
     const input = controls.getInput(dt) || idle;
