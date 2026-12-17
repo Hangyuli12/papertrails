@@ -120,6 +120,12 @@ export const GRADE = {
   },
 };
 
+/**
+ * Optional third look blended over the day / night result: a sunset (Cloud Valley story). Same shape as GRADE[b].day;
+ * only paths that some biome / night table already drives can be used. grade.setSunset(0..1) fades it in (by day only).
+ */
+export const SUNSET = {};
+
 const isHex = (v) => typeof v === 'string' && v[0] === '#';
 const _c = new THREE.Color();
 
@@ -147,6 +153,7 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
   const nightBase = leaves(NIGHT_BASE, [], new Map());
   const dayMaps = BIOMES.map((b) => leaves((GRADE[b] && GRADE[b].day) || {}, [], new Map()));
   const nightMaps = BIOMES.map((b) => leaves((GRADE[b] && GRADE[b].night) || {}, [], new Map()));
+  const sunsetMap = leaves(SUNSET, [], new Map());
   const paths = new Set(nightBase.keys());
   for (const m of dayMaps) for (const k of m.keys()) paths.add(k);
   for (const m of nightMaps) for (const k of m.keys()) paths.add(k);
@@ -166,7 +173,7 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
       const n = nightMaps[b].has(path) ? nightMaps[b].get(path) : nightBase.has(path) ? nightBase.get(path) : d;
       day.push(enc(d)); night.push(enc(n));
     }
-    items.push({ obj, k, kind, base, day, night, acc: kind ? [0, 0, 0] : 0, hasNight: nightBase.has(path) || nightMaps.some((m) => m.has(path)) });
+    items.push({ obj, k, kind, base, day, night, sunset: sunsetMap.has(path) ? enc(sunsetMap.get(path)) : null, acc: kind ? [0, 0, 0] : 0, hasNight: nightBase.has(path) || nightMaps.some((m) => m.has(path)) });
   }
 
   const target = new Float32Array(nb);
@@ -179,13 +186,18 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
   let forced = -1;
   w[0] = 1;
 
+  let sunset = 0;
+  let appliedSunset = 0;
   function write(e) {
-    const pureHeartDay = e === 0 && w[0] === 1;
+    const s = sunset * (1 - e); // the sunset belongs to the day side of the blend
+    const pureHeartDay = e === 0 && w[0] === 1 && s === 0;
     for (const it of items) {
       if (pureHeartDay) { it.obj[it.k] = it.kind === 1 ? it.base.slice() : it.base; continue; }
+      const ss = it.sunset ? s : 0;
       if (it.kind === 0) {
         let d = 0; let n = 0;
         for (let b = 0; b < nb; b++) { d += w[b] * it.day[b]; n += w[b] * it.night[b]; }
+        if (ss) d += (it.sunset - d) * ss;
         it.obj[it.k] = d + (n - d) * e;
       } else {
         const a = it.acc;
@@ -193,6 +205,7 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
         for (let i = 0; i < len; i++) {
           let d = 0; let n = 0;
           for (let b = 0; b < nb; b++) { d += w[b] * it.day[b][i]; n += w[b] * it.night[b][i]; }
+          if (ss) d += (it.sunset[i] - d) * ss;
           a[i] = d + (n - d) * e;
         }
         if (it.kind === 2) it.obj[it.k] = '#' + _c.setRGB(a[0], a[1], a[2]).getHexString();
@@ -205,6 +218,9 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
     weights: w,
     /** Debug / captures: pin the grade to one biome (null = follow the traveller). */
     force(id) { forced = id == null ? -1 : BIOMES.indexOf(id); first = true; },
+    /** Sunset look (SUNSET table) over the day grade, 0..1. */
+    setSunset(a) { sunset = Math.max(0, Math.min(1, a)); },
+    get sunset() { return sunset; },
     /**
      * @param {number} dt seconds (0 = snap, used by teleports / captures)
      * @param {number} x world x / TILE_SIZE  @param {number} z world z / TILE_SIZE
@@ -219,7 +235,7 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
       for (let b = 0; b < nb; b++) { target[b] = Math.max(0, target[b] - 0.03); sum += target[b]; }
       const k = first || dt <= 0 ? 1 : 1 - Math.exp(-dt * 2.2);
       first = false;
-      let changed = night !== appliedNight;
+      let changed = night !== appliedNight || sunset !== appliedSunset;
       let wsum = 0;
       for (let b = 0; b < nb; b++) {
         sm[b] += (target[b] / sum - sm[b]) * k;
@@ -229,7 +245,7 @@ export function createBiomeGrade({ soft = 2.0 } = {}) {
       }
       for (let b = 0; b < nb; b++) { w[b] = wsum > 0 ? w[b] / wsum : +(b === 0); if (Math.abs(w[b] - applied[b]) > 1e-4) changed = true; }
       if (!changed) return false;
-      applied.set(w); appliedNight = night;
+      applied.set(w); appliedNight = night; appliedSunset = sunset;
       write(night);
       return true;
     },

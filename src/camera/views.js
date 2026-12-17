@@ -11,7 +11,7 @@ export const VIEWS = [
   { name: 'postcard', cam: { distance: 9.6, pitchDeg: 30, fov: 30, screenUp: 0.55, yawDeg: 26, reach: 0.5 } }, // three-quarter from the other side
 ];
 // reach = extra reveal radius in tiles (world.js reads state.viewReach): a far view sees past the ring of risen tiles
-const KEYS = ['distance', 'pitchDeg', 'yawDeg', 'fov', 'screenUp', 'reach'];
+const KEYS = ['distance', 'pitchDeg', 'yawDeg', 'fov', 'screenUp', 'reach', 'targetHeight'];
 
 export function createViews({ follow }) {
   const C = CONFIG.camera;
