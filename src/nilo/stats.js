@@ -41,7 +41,7 @@ export function createStats(renderer, quality, parts = null) {
     ['nothing drawn', () => { skipRender = true; return () => { skipRender = false; }; }],
     ['empty scene', () => hide((o) => o.parent === parts.scene && !o.isLight)],
     ['no shadows', () => { const k = parts.lights.key; const was = k.castShadow; k.castShadow = false; return () => { k.castShadow = was; }; }],
-    ['shadows not redrawn', () => { const s = renderer.shadowMap; s.autoUpdate = false; return () => { s.autoUpdate = true; s.needsUpdate = true; }; }],
+    ['shadows not redrawn', () => { const s = renderer.shadowMap; const was = s.autoUpdate; s.autoUpdate = false; window.__ptFreezeShadows = true; return () => { window.__ptFreezeShadows = false; s.autoUpdate = was; s.needsUpdate = true; }; }],
     ['no blur / grading', () => { parts.post.enabled = false; return () => { parts.post.enabled = true; }; }],
     ['no ground tiles', () => hide((o) => o.name === 'tile-batches')],
     ['no leaves / animals', () => hide((o) => o.name === 'life' || o.name === 'life_animals')],
@@ -49,14 +49,14 @@ export function createStats(renderer, quality, parts = null) {
     ['half the pixels', () => ratio(Math.max(0.5, renderer.getPixelRatio() * 0.7))],
     ['sharp (ratio 2)', () => ratio(2)],
   ] : [];
-  const SETTLE = 1000; const COUNT = 2000; const FINISH = 24;
+  const SETTLE = 1000; const COUNT = 2000; const FINISH = 0;
 
   function begin(i) {
     const undo = VARIANTS[i][1]();
     Object.assign(test, { i, phase: 'settle', t0: performance.now(), frames: 0, finishMs: 0, finishN: 0, undo });
   }
   function show(running) {
-    const lines = test.rows.map((r) => `${r.name.padEnd(20)} ${String(r.fps).padStart(3)} fps  ${r.ms.padStart(5)} ms`);
+    const lines = test.rows.map((r) => `${r.name.padEnd(20)} ${String(r.fps).padStart(3)} fps  ${String(r.calls).padStart(4)} draws ${String(Math.round(r.tris / 1000)).padStart(4)}k`);
     if (running) lines.push(`testing: ${VARIANTS[test.i][0]} (${test.i + 1}/${VARIANTS.length})\nplease do not touch the screen`);
     else lines.push(`${renderer.domElement.width} x ${renderer.domElement.height} px  quality ${quality}\ndone - please send a screenshot`);
     out.textContent = lines.join('\n') + '\n';
@@ -70,9 +70,9 @@ export function createStats(renderer, quality, parts = null) {
       t.frames++;
       if (now - t.t0 >= COUNT) { t.fps = Math.round(t.frames / ((now - t.t0) / 1000)); t.phase = 'finish'; }
     } else if (t.finishN >= FINISH) {
-      t.rows.push({ name: VARIANTS[t.i][0], fps: t.fps, ms: (t.finishMs / t.finishN).toFixed(1) });
+      t.rows.push({ name: VARIANTS[t.i][0], fps: t.fps, ms: (t.finishMs / t.finishN).toFixed(1), calls: t.calls, tris: t.tris });
       t.undo();
-      if (t.i + 1 < VARIANTS.length) { begin(t.i + 1); show(true); } else { show(false); test = null; window.__ptTesting = false; last = since = now; frames = 0; worst = 0; sum.update = sum.render = 0; button.style.display = ''; window.__ptBench = t.rows; }
+      if (t.i + 1 < VARIANTS.length) { begin(t.i + 1); show(true); } else { show(false); test = null; window.__ptTesting = false; parts.stride(t.stride); last = since = now; frames = 0; worst = 0; sum.update = sum.render = 0; button.style.display = ''; window.__ptBench = t.rows; }
     }
   }
 
@@ -86,6 +86,7 @@ export function createStats(renderer, quality, parts = null) {
       button.style.display = 'none';
       test = { rows: [] };
       window.__ptTesting = true;
+      test.stride = parts.stride(); parts.stride(1); // measure unpaced
       begin(0); show(true);
     });
     box.appendChild(button);
@@ -95,7 +96,10 @@ export function createStats(renderer, quality, parts = null) {
     time(name, fn) {
       const t0 = performance.now();
       if (name === 'render' && test) {
+        renderer.info.autoReset = false; renderer.info.reset();
         if (!skipRender) fn();
+        test.calls = renderer.info.render.calls; test.tris = renderer.info.render.triangles;
+        renderer.info.autoReset = true;
         if (test.phase === 'finish') { // frame time with the GPU made to finish: update + render + finish
           gl.finish();
           const t1 = performance.now();
@@ -119,7 +123,7 @@ export function createStats(renderer, quality, parts = null) {
       el.textContent = `${(frames / sec).toFixed(0)} fps  (slowest frame ${worst.toFixed(0)} ms)\n`
         + `update ${(sum.update / frames).toFixed(1)} ms   render ${(sum.render / frames).toFixed(1)} ms\n`
         + `${c.width} x ${c.height} px  ratio ${renderer.getPixelRatio().toFixed(2)} of ${window.devicePixelRatio}\n`
-        + `quality ${quality}`;
+        + `quality ${quality}${parts && parts.stride() > 1 ? '  steady 30' : ''}`;
       sum.update = 0; sum.render = 0; frames = 0; worst = 0; since = t1;
     },
   };

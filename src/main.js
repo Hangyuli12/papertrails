@@ -112,14 +112,19 @@ async function boot() {
     materials.update(dt);
   }
 
+  const shadowEvery = (QUALITY[quality] || {}).shadowEvery || 1; // phone tier: the shadow map is redrawn every other frame
+  if (shadowEvery > 1) renderer.shadowMap.autoUpdate = false;
+  window.addEventListener('nilo:pace', (e) => loop.setStride(e.detail)); // valley.js: settle on a steady 30
+
   function render(dt) {
+    if (shadowEvery > 1 && loop.frame % shadowEvery === 0 && !window.__ptFreezeShadows) renderer.shadowMap.needsUpdate = true;
     post.setFocus(follow.focusPoint);
     post.render(dt);
     game.atlasmap.render(); // Drawn over the finished frame; no-op while closed.
   }
 
   // ?stats=1: a small read-out (frames per second, time in update / render, pixels) to see where a slow device spends its frame
-  const stats = params.get('stats') === '1' ? createStats(renderer, quality, { scene, post, lights }) : null;
+  const stats = params.get('stats') === '1' ? createStats(renderer, quality, { scene, post, lights, stride: (n) => (n ? loop.setStride(n) : loop.stride) }) : null;
   const loop = createLoop(stats ? { update: (dt) => stats.time('update', () => update(dt)), render: (dt) => stats.time('render', () => render(dt)) } : { update, render });
 
   // ---- resize -----------------------------------------------------------------------------------
