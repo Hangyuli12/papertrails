@@ -180,6 +180,7 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-menu .grid .item { padding: 10px 10px; font-size: 17px; gap: 8px; }
 .nilo-menu .row { margin: 12px 0; }
 .nilo-menu .row label { flex: 0 0 112px; white-space: nowrap; }
+.nilo-menu .note.ver { text-align: center; margin-top: 12px; font-size: 12px; opacity: 0.7; }
 .nilo-menu .back { position: absolute; left: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f3ead9; font-size: 26px; line-height: 1; color: #8b6f52; }
 .nilo-menu .note.big { font-size: 17px; text-align: center; margin: 14px 0; }
 .nilo-menu .row { margin: 16px 0; }

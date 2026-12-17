@@ -7,6 +7,20 @@
     <meta name="claude:search" content="A playable 3D pop-up storybook game for young children. Walk a little green paper dragon through a spring valley, puff a windmill, help a lost pink cloud find her family, blow dandelion seeds and watch the sunset. Cut-paper diorama look with a big Puff button for touch screens." />
     <meta name="description" content="Walk Nilo the little dragon through Cloud Valley, a paper pop-up world from the Talepine story Nilo and the Lost Cloud. Help Little Cloud find her family." />
     <link rel="icon" href="data:," />
+    <script>
+      // a newer build than this page? reload under a new address so no cache can serve the old one (see vite.config.js)
+      (function () {
+        var mine = '__BUILD_ID__';
+        if (mine.charAt(0) === '_') return; // dev server
+        fetch('./version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.build || j.build === mine) return;
+          var u = new URL(location.href);
+          if (u.searchParams.get('v') === j.build) return; // already tried: do not loop
+          u.searchParams.set('v', j.build);
+          location.replace(u.toString());
+        }).catch(function () {});
+      })();
+    </script>
     <style>
       html, body { cursor: none; margin: 0; height: 100%; overflow: hidden; background: #9fc0e2; }
       canvas#atlas { cursor: none; position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
