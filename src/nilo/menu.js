@@ -26,7 +26,8 @@ export function openMenu(ui, hooks) {
         <button class="item" data-go="chapters"><i>📚</i>Chapters<u>›</u></button>
         <button class="item" data-go="picture"><i>🖼️</i>Picture<u>›</u></button>
         <button class="item" data-do="title"><i>🏠</i>Title page</button>
-        <button class="item" data-go="reset"><i>↺</i>Start over<u>›</u></button></div>`],
+        <button class="item" data-go="reset"><i>↺</i>Start over<u>›</u></button></div>
+      <p class="note ver">Version ${__NILO_BUILD__}</p>`],
     picture: ['Picture', `<div class="seg">${QUALITY.map(([k, l]) => `<button data-q="${k}">${l}</button>`).join('')}</div>
       <p class="note">Smooth is kinder to older phones. Changing it reloads the page.</p>`],
     chapters: ['Chapters', `<div class="chapters">${CHAPTERS.map((c) => `<button data-ch="${c.n}" ${c.n > unlocked ? 'disabled' : ''}><b>${c.n}</b> · ${c.n > unlocked ? '🔒' : c.title}</button>`).join('')}</div>`],
