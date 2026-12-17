@@ -1,6 +1,7 @@
 // Nilo and the Lost Cloud - Cloud Valley mode. Imported FIRST by main.js: it re-tunes the shared CONFIG before any
 // engine module bakes its tables (biome grade, page tints), so the engine itself stays untouched.
-import { CONFIG } from '../core/config.js';
+import { CONFIG, QUALITY } from '../core/config.js';
+import { settings } from './settings.js';
 import { forceBiome } from '../core/biomes.js';
 
 // One spring biome everywhere (pink blossom trees, gardens, ponds) - the closest of the five to Cloud Valley.
@@ -59,7 +60,9 @@ Object.assign(SUNSET, {
   post: { exposure: 0.86, saturation: 1.1, tint: [1.08, 0.95, 0.95], shadowTint: '#3a1838', aoTint: '#4a2840' },
 });
 
-// phones and tablets: the 'med' quality (half the shadow map, lighter post) keeps the frame rate up
-if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || Math.max(screen.width, screen.height) < 1100)) {
+// phones and tablets: the 'med' quality (half the shadow map, lighter post) keeps the frame rate up; the menu can
+// pick one for good (Smooth = low, Standard = med, Beautiful = high)
+if (settings.quality !== 'auto' && QUALITY[settings.quality]) CONFIG.DEFAULT_QUALITY = settings.quality;
+else if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || Math.max(screen.width, screen.height) < 1100)) {
   CONFIG.DEFAULT_QUALITY = 'med';
 }

@@ -87,15 +87,16 @@ export function createProps({ scene, cards, world, wfc, traveller }) {
     return popup(holder, { radius });
   }
   // the purple ridge: two rows of overlapping peaks along the north edge
-  for (let i = 0, x = -19; x <= 19; i++, x += 4.6) stand(i % 2 ? 'ridge_b' : 'ridge_a', x, RIDGE_Z - 1.2, { scale: 1.25, radius: 16 });
-  for (let i = 0, x = -16.5; x <= 17; i++, x += 5.2) stand(i % 2 ? 'ridge_a' : 'ridge_b', x, RIDGE_Z, { scale: 0.85, radius: 14 });
+  // Overlapping peaks must never share a plane (they z-fought and flickered), so each card sits at its own depth.
+  for (let i = 0, x = -19; x <= 19; i++, x += 4.6) stand(i % 2 ? 'ridge_b' : 'ridge_a', x, RIDGE_Z - 1.2 - (i % 3) * 0.22, { scale: 1.25, radius: 16 });
+  for (let i = 0, x = -16.5; x <= 17; i++, x += 5.2) stand(i % 2 ? 'ridge_a' : 'ridge_b', x, RIDGE_Z - (i % 3) * 0.2, { scale: 0.85, radius: 14 });
   // a green rim east and west: trees and rolling hills, facing the camera
   for (let z = -13; z <= 9; z += 2.4) {
     const k = Math.round(z * 3.1) & 3;
     stand(k & 1 ? 'tree_a' : 'tree_b', BOUNDS.x0 - 1.1 - (k & 2) * 0.2, z, { scale: 0.9 + (k & 1) * 0.15, radius: 10 });
     stand(k & 1 ? 'tree_b' : 'tree_a', BOUNDS.x1 + 1.1 + (k & 2) * 0.2, z + 1.1, { scale: 0.9 + (k & 2) * 0.08, radius: 10 });
   }
-  for (let x = -12; x <= 12; x += 4.2) stand(x % 2 ? 'hill_a' : 'hill_b', x, RIDGE_Z + 1.4, { scale: 1.0, radius: 12 });
+  for (let i = 0, x = -12; x <= 12; i++, x += 4.2) stand(i % 2 ? 'hill_a' : 'hill_b', x, RIDGE_Z + 1.4 + (i % 2) * 0.18, { scale: 1.0, radius: 12 });
 
   // ---- the windmill: the baker's stone tower with turning sails -----------------------------------------------
   const mill = createActor(cards, ['windmill', 'windmill_wave', 'windmill_laugh'], { name: 'windmill' }).pose('windmill_wave');
@@ -201,7 +202,7 @@ export function createProps({ scene, cards, world, wfc, traveller }) {
   let clock = 0;
 
   const props = {
-    at, mill, hat, family, dandelions, ladybug, hatTree, sailsPivot, puff, releaseSeeds, seedTo, BOUNDS,
+    at, mill, hat, family, dandelions, ladybug, hatTree, sailsPivot, puff, releaseSeeds, seedTo, BOUNDS, openSpot,
     /** Spin the sails up (strength 0..1). */
     spinSails(k) { sailBoost = Math.max(sailBoost, k); },
     update(dt, camera) {
