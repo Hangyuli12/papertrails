@@ -23,6 +23,7 @@ import { createLife } from './life/life.js';
 import { createAnimals } from './life/animals.js';
 import { createGame } from './game/index.js';
 import { createViews } from './camera/views.js';
+import { createStats } from './nilo/stats.js';
 import { createValley } from './nilo/valley.js';
 // Allocation-free two-dimensional length.
 const hypot2 = (a, b) => Math.sqrt(a * a + b * b);
@@ -117,7 +118,9 @@ async function boot() {
     game.atlasmap.render(); // Drawn over the finished frame; no-op while closed.
   }
 
-  const loop = createLoop({ update, render });
+  // ?stats=1: a small read-out (frames per second, time in update / render, pixels) to see where a slow device spends its frame
+  const stats = params.get('stats') === '1' ? createStats(renderer, quality) : null;
+  const loop = createLoop(stats ? { update: (dt) => stats.time('update', () => update(dt)), render: (dt) => stats.time('render', () => render(dt)) } : { update, render });
 
   // ---- resize -----------------------------------------------------------------------------------
   function resize() {

@@ -61,12 +61,12 @@ Object.assign(SUNSET, {
 });
 
 // Picture quality. The menu can pick one for good (Smooth = low, Standard = med, Beautiful = high); on Auto, phones
-// get the light 'low' stack (no bloom / AO / MSAA, small shadow map) at a sharper pixel ratio than the engine's
+// get the light 'low' stack (no bloom / AO / MSAA, small shadow map) with fewer shadow and blur samples and a 1.25 pixel ratio instead of the engine's
 // low, tablets and small laptops 'med', everything else 'high'. valley.js lowers the pixel ratio further if the frame
 // rate stays poor.
 const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 const small = typeof screen !== 'undefined' ? Math.min(screen.width, screen.height) : 2000;
-if (coarse) QUALITY.low.maxDpr = 1.5;
+if (coarse) Object.assign(QUALITY.low, { maxDpr: 1.25, shadowTaps: [4, 6], dofTaps: 10 });
 if (settings.quality !== 'auto' && QUALITY[settings.quality]) CONFIG.DEFAULT_QUALITY = settings.quality;
 else if (coarse && small < 600) CONFIG.DEFAULT_QUALITY = 'low';
 else if (coarse || (typeof screen !== 'undefined' && Math.max(screen.width, screen.height) < 1100)) CONFIG.DEFAULT_QUALITY = 'med';

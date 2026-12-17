@@ -90,8 +90,8 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     }
   }
 
-  // Auto quality: if the frame rate stays under ~24 fps for a few seconds, render fewer pixels (down to 1x).
-  const autoQ = settings.quality === 'auto' && !new URLSearchParams(location.search).has('debug');
+  // Unless the player asked for Beautiful: if the frame rate stays under ~33 fps for a few seconds, render fewer pixels (down to 1x).
+  const autoQ = settings.quality !== 'high' && !new URLSearchParams(location.search).has('debug');
   let lastT = 0; let frameMs = 16; let slowFor = 0; let warm = 0;
   function watchFrameRate() {
     if (!autoQ) return;
@@ -100,13 +100,13 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     if (d <= 0 || d > 500 || document.hidden) return; // first frame, a hitch, a hidden tab: not a measurement
     frameMs += (d - frameMs) * 0.05;
     warm += d;
-    if (warm < 6000) return;
-    slowFor = frameMs > 42 ? slowFor + d : 0;
+    if (warm < 4000) return;
+    slowFor = frameMs > 30 ? slowFor + d : 0; // under ~33 fps
     const q = QUALITY[state.quality];
-    if (slowFor > 4000 && q && q.maxDpr > 1) {
+    if (slowFor > 2500 && q && q.maxDpr > 1) {
       q.maxDpr = Math.max(1, Math.min(q.maxDpr, window.devicePixelRatio || 1) - 0.25);
       window.dispatchEvent(new Event('resize'));
-      slowFor = 0; warm = 3000;
+      slowFor = 0; warm = 2000;
     }
   }
 
