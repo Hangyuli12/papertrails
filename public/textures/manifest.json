@@ -1,6 +1,6 @@
 {
  "paper": {
-  "file": "paper/card_albedo.png",
+  "file": "paper/card_albedo.webp",
   "type": "detail",
   "colorSpace": "linear",
   "repeat": 2.0,
@@ -10,7 +10,7 @@
    1024,
    1024
   ],
-  "bytes": 667665,
+  "bytes": 300050,
   "flipY": true,
   "usage": "Fine cardstock fibre for cut pieces. Grey DETAIL map, linear data, mean 0.5: albedo.rgb *= 2.0 * d (== 1 + (2d-1)*strength). With a stock MeshStandardMaterial: map=this (NoColorSpace) and material.color multiplied by 2. NOT an sRGB albedo.",
   "mean": 0.5,
@@ -28,7 +28,7 @@
    1024,
    1024
   ],
-  "bytes": 656249,
+  "bytes": 191060,
   "flipY": true,
   "usage": "Tangent-space normal for `paper` (same repeat/UV). OpenGL +Y convention for flipY=true. normalScale 1.0 = 5.5 deg mean tilt; 0.6-1.5 is sensible.",
   "meanTiltDeg": 5.5,
@@ -50,7 +50,7 @@
   "usage": "Roughness in all channels (three reads G). Mean 0.93, min >= 0.80: dead matte. Shared by card and page stock. metalness = 0."
  },
  "pagePaper": {
-  "file": "paper/page_albedo.png",
+  "file": "paper/page_albedo.webp",
   "type": "detail",
   "colorSpace": "linear",
   "repeat": 2.5,
@@ -60,7 +60,7 @@
    1024,
    1024
   ],
-  "bytes": 618366,
+  "bytes": 246900,
   "flipY": true,
   "usage": "Rougher book-page stock (longer visible fibres). Same DETAIL convention as `paper`: albedo.rgb *= 2.0 * d. For a page wider than ~3 tiles blend a second sample at repeat2 (0.5/0.5, rotate 90 deg) to hide the period.",
   "mean": 0.5,
@@ -79,7 +79,7 @@
    1024,
    1024
   ],
-  "bytes": 640580,
+  "bytes": 198976,
   "flipY": true,
   "usage": "Tangent-space normal for `pagePaper`. OpenGL +Y, flipY=true. normalScale 1.0 = 6 deg mean tilt.",
   "meanTiltDeg": 6.0,
@@ -102,7 +102,7 @@
   "usage": "Same file as paperRough (reuse the texture object; only the repeat differs)."
  },
  "edgeStrip": {
-  "file": "paper/edge_strip.png",
+  "file": "paper/edge_strip.webp",
   "type": "edge",
   "colorSpace": "srgb",
   "repeat": 2.0,
@@ -115,7 +115,7 @@
    1024,
    256
   ],
-  "bytes": 176235,
+  "bytes": 89894,
   "flipY": true,
   "usage": "Luminance for edge faces; multiply by the core colour #FBF6EA (or the book-board colour). U runs ALONG the edge (repeat = world units per U tile), V across the thickness. Two bands, V given for flipY=true: pageBlock = stacked sheets of the book block (30 sheet lines, irregular gaps); cutEdge = one card sheet (bright fuzzy core, darker compressed rims).",
   "bands": {
@@ -147,7 +147,7 @@
   }
  },
  "printAtlas": {
-  "file": "paper/print_atlas.png",
+  "file": "paper/print_atlas.webp",
   "type": "print-atlas",
   "colorSpace": "srgb",
   "repeat": null,
@@ -157,7 +157,7 @@
    2048,
    1024
   ],
-  "bytes": 1543614,
+  "bytes": 696682,
   "flipY": true,
   "usage": "All printed-detail overlays in one RGBA texture for the single shared cardstock material. Each cell: 448 px tileable content + 32 px wrapped gutter (keep UVs inside the cell rect; worldSize = suggested world units across the rect). A = ink coverage (straight alpha), RGB = ink composited over white. dark ink: albedo *= mix(vec3(1), rgb, k); or mix(albedo, yourInk, a*k). light ink (ripple): albedo = mix(albedo, #FBF6EA, a*k). Fibre detail multiplies AFTER the print so ink never hides fibre.",
   "cell": 512,
@@ -382,6 +382,7 @@
   "wrap": "clamp",
   "core": true,
   "flipY": false,
-  "usage": "Illustrated cut-paper sprite atlas. Sampled by the paper material with uv1 (glTF TEXCOORD_1, top-left origin => flipY false) on art-card faces; sprite rects and outlines in art/atlas.json."
+  "usage": "Illustrated cut-paper sprite atlas. Sampled by the paper material with uv1 (glTF TEXCOORD_1, top-left origin => flipY false) on art-card faces; sprite rects and outlines in art/atlas.json.",
+  "fileSmall": "art/atlas_2k.webp"
  }
 }

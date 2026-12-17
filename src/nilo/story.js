@@ -295,6 +295,7 @@ async function chapterDandelions(v) {
   const hideTiny = tip(v, 'tiny', '<b>Quick tap</b> = a tiny puff 🌬️<br><b>Press and hold</b> = a BIG puff 💨', 'puff', { hand: 'tap', always: true });
   v.wait(7).then(hideTiny);
   let lastSeedFrom = null;
+  let tooBig = 0; // after three big puffs in a row the next one is softened for him: nobody gets stuck here
   while (left().length) {
     const d0 = nearest();
     v.target = d0.pos.clone().setY(0.62);
@@ -308,7 +309,9 @@ async function chapterDandelions(v) {
     const head = d.pos.clone().add(V3(0, 0.45, 0));
     const wind = ev.camRight.clone().multiplyScalar(ev.dir * (0.4 + ev.strength));
     d.wobble = 0.4 + ev.strength;
-    if (ev.big) {
+    if (ev.big && tooBig < 3) {
+      tooBig++;
+      if (tooBig === 3) tip(v, 'tiny-help', 'Just a <b>quick tap</b>. Don’t hold the button down', 'puff', { hand: 'tap', always: true });
       props.releaseSeeds(head, 14, wind);
       cloud.pose('cloud_scared');
       v.sfx.pop();
@@ -317,6 +320,8 @@ async function chapterDandelions(v) {
       cloud.pose('cloud_smile');
       continue;
     }
+    tooBig = 0;
+    ui.coach(null); ui.hand(null);
     d.done = true;
     lastSeedFrom = head;
     v.sfx.chime();
@@ -346,10 +351,15 @@ async function chapterDandelions(v) {
   ui.puff.glow(true);
   v.puffMode = 'hold';
   const hideHold = tip(v, 'hold', 'Press and <b>keep holding</b> Puff until the ring is full' + (v.touch ? '' : ` (or hold ${KEY('Space')})`), 'puff', { hand: 'hold', always: true });
+  v.holdNeed = 2.5;
   await new Promise((resolve) => {
+    let early = 0;
     const off = v.onPuff((ev) => {
-      if (ev.kind === 'holding' && ev.held >= 2.5) { off(); resolve(); }
-      if (ev.kind === 'release' && ev.held < 2.5) { v.sfx.nose(); ui.toast('Ah… ah… keep holding!'); }
+      if (ev.kind === 'holding' && ev.held >= v.holdNeed) { off(); resolve(); }
+      if (ev.kind === 'release' && ev.held < v.holdNeed) {
+        v.sfx.nose(); ui.toast('Ah… ah… keep holding!');
+        if (++early >= 3) v.holdNeed = 1.2; // little fingers: a shorter hold after three tries
+      }
     });
   });
   hideHold();
@@ -384,10 +394,11 @@ async function chapterSunset(v) {
   v.puffEnabled = true;
   ui.puff.show(true);
   ui.puff.glow(true);
+  let sighFails = 0;
   const hideSigh = tip(v, 'sigh', 'Just one <b>quick, soft tap</b>', 'puff', { hand: 'tap', always: true });
   for (;;) {
     const ev = await nextPuff(v);
-    if (ev.strength <= 0.6) break;
+    if (ev.strength <= 0.6 || ++sighFails > 3) break;
     hideSigh();
     cloud.pose('cloud_scared');
     ui.toast('Softer… like a sigh.');
@@ -437,10 +448,14 @@ async function chapterSunset(v) {
   ui.puff.show(true);
   let pressedAt = -1;
   const off = v.onPuff((ev) => { if (ev.kind === 'puff') pressedAt = v.time; });
+  let jumped = 0;
   for (;;) {
     const t0 = v.time;
-    await v.until(() => v.time - t0 > 4.5 || pressedAt >= t0);
+    const need = jumped >= 3 ? 1.5 : 4.5; // after three tries the wait is short
+    await v.until(() => v.time - t0 > need || pressedAt >= t0);
     if (pressedAt >= t0) {
+      jumped++;
+      if (jumped === 2) ui.coach('Shh… <b>don’t press anything.</b> Just wait for her', 'top');
       v.niloPose = 'nilo_oops';
       v.sfx.nose();
       v.sfx.giggle();
@@ -452,6 +467,7 @@ async function chapterSunset(v) {
     break;
   }
   off();
+  ui.coach(null);
   v.puffEnabled = false;
   ui.puff.show(false);
   ui.goal(null);
@@ -494,13 +510,14 @@ async function chapterHat(v) {
   await narrate(v, 'Under the stars, something white was caught in a little tree.');
   await say(v, 'nilo', 'The baker’s hat!', 'nilo_oops');
   await say(v, 'cloud', 'Can you send it home? <i>Gently…</i>', 'cloud_ask');
+  let hatFails = 0;
   walkPhase(v, 'Blow the hat home. <b>Gently!</b>', hatOnTree(v).add(V3(0, 0.3, 0)));
   v.puffEnabled = true;
   ui.puff.show(true);
   for (;;) {
     const ev = await nextPuff(v);
     if (!v.near(props.hatTree.position, 2.2)) continue;
-    if (ev.big) {
+    if (ev.big && ++hatFails <= 3) {
       // too strong: it flips round the branch and stays
       const h = props.hat;
       await v.tween(0.8, (u) => { h.bob.rotation.z = Math.sin(u * Math.PI * 2) * 1.2; h.bob.position.y = Math.sin(u * Math.PI) * 0.25; });
