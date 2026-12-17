@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { loadCards, createActor } from './cards.js';
 import { createProps } from './props.js';
 import { createUI } from './ui.js';
-import { initSfx, setSfxMuted, setSfxVolume, sfx, audioCtx } from './sfx.js';
+import { initSfx, setSfxMuted, setSfxVolume, sfx, audioCtx, holdSound } from './sfx.js';
 import { runStory } from './story.js';
 import { voice } from './voice.js';
 import { score } from './score.js';
@@ -295,8 +295,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   function menu() {
     if (closeMenu) { const c = closeMenu; closeMenu = null; c(); resume(); return; }
     valley.paused = true;
-    const ctx = audioCtx();
-    if (ctx && ctx.state === 'running') ctx.suspend();
+    holdSound(true);
     closeMenu = openMenu(ui, {
       onClose: () => { closeMenu = null; resume(); },
       onChapter: (n) => { closeMenu = null; resume(); valley.hooks.onChapter && valley.hooks.onChapter(n); },
@@ -305,8 +304,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   }
   function resume() {
     valley.paused = false;
-    const ctx = audioCtx();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    holdSound(false);
   }
   valley.menu = menu;
   ui.onHud({

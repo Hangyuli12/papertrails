@@ -9,7 +9,7 @@ const level = () => (muted ? 0 : 0.78 * volume);
 export const audioCtx = () => ctx;
 
 export function initSfx() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { if (ctx.state !== 'running' && !held) ctx.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
@@ -21,6 +21,49 @@ export function initSfx() {
   const d = noise.getChannelData(0);
   let b = 0;
   for (let i = 0; i < len; i++) { b = b * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = b; }
+}
+
+// ---- unlocking sound on phones -----------------------------------------------------------------------------------
+// iOS only lets an AudioContext start INSIDE a touch / click handler (not in a promise that follows it), suspends it
+// again when the page goes to the background, and mutes Web Audio while the ring / silent switch is on silent.
+// So: every tap or key press (capture phase, before anything else) creates or resumes the context, and the page asks
+// for the "playback" audio session (iOS 17+) or, on older iOS, keeps a silent <audio> element playing, which moves
+// the page to the media channel that ignores the silent switch.
+let silentEl = null;
+function mediaChannel() {
+  try {
+    if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; }
+  } catch (e) { /* fall through to the silent element */ }
+  if (!/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+  if (!silentEl) {
+    // 0.1 s of silence, 8 kHz mono 8-bit wav
+    const n = 800; const b = new Uint8Array(44 + n);
+    const dv = new DataView(b.buffer);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) b[o + i] = t.charCodeAt(i); };
+    str(0, 'RIFF'); dv.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); str(36, 'data'); dv.setUint32(40, n, true);
+    b.fill(128, 44);
+    silentEl = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+    silentEl.loop = true;
+    silentEl.setAttribute('playsinline', '');
+  }
+  if (silentEl.paused) silentEl.play().catch(() => {});
+}
+function onGesture() {
+  mediaChannel();
+  initSfx();
+  if (ctx && ctx.state !== 'running' && !held) ctx.resume().catch(() => {});
+}
+let held = false; // the menu has paused the sound on purpose
+/** Pause / resume all story sound (the menu). */
+export function holdSound(on) {
+  held = on;
+  if (!ctx) return;
+  if (on && ctx.state === 'running') ctx.suspend(); else if (!on && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+if (typeof window !== 'undefined') {
+  for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) window.addEventListener(ev, onGesture, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running' && !held) ctx.resume().catch(() => {}); });
 }
 
 export function setSfxMuted(m) { muted = m; if (out) out.gain.value = level(); }
