@@ -90,9 +90,11 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     }
   }
 
-  // Unless the player asked for Beautiful: if the frame rate stays under ~33 fps for a few seconds, render fewer pixels (down to 1x).
+  // Unless the player asked for Beautiful: a frame rate that cannot hold 60 wavers between 60 and 30, which reads
+  // as stutter. After a few seconds under ~50 fps, draw every other screen refresh instead (a steady 30); if even
+  // that is too much, render fewer pixels (down to 1x).
   const autoQ = settings.quality !== 'high' && !new URLSearchParams(location.search).has('debug');
-  let lastT = 0; let frameMs = 16; let slowFor = 0; let warm = 0;
+  let lastT = 0; let frameMs = 16; let slowFor = 0; let warm = 0; let paced = false;
   function watchFrameRate() {
     if (!autoQ || window.__ptTesting) return; // the ?stats=1 test sets its own sizes
     const now = performance.now();
@@ -101,13 +103,17 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     frameMs += (d - frameMs) * 0.05;
     warm += d;
     if (warm < 4000) return;
-    slowFor = frameMs > 30 ? slowFor + d : 0; // under ~33 fps
+    slowFor = frameMs > (paced ? 40 : 20) ? slowFor + d : 0;
+    if (slowFor < 2500) return;
     const q = QUALITY[state.quality];
-    if (slowFor > 2500 && q && q.maxDpr > 1) {
+    if (!paced) {
+      paced = true;
+      window.dispatchEvent(new CustomEvent('nilo:pace', { detail: 2 }));
+    } else if (q && q.maxDpr > 1) {
       q.maxDpr = Math.max(1, Math.min(q.maxDpr, window.devicePixelRatio || 1) - 0.25);
       window.dispatchEvent(new Event('resize'));
-      slowFor = 0; warm = 2000;
     }
+    slowFor = 0; warm = 2000; frameMs = 33;
   }
 
   let pulseUntil = 0; let pulsePose = null;

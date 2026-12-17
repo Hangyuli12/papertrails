@@ -749,7 +749,7 @@ export function createMaterials({ quality = 'high' } = {}) {
         art.generateMipmaps = true;
         art.minFilter = THREE.LinearMipmapLinearFilter;
         art.magFilter = THREE.LinearFilter;
-        art.anisotropy = Math.max(q.anisotropy || 4, 8);
+        art.anisotropy = q.artAnisotropy || Math.max(q.anisotropy || 4, 8); // Cloud Valley's phone tier asks for less
         art.needsUpdate = true;
       }
       paperUniforms.uPaperArtTex.value = art && art.isTexture ? art : null;
