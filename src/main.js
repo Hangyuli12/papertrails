@@ -69,9 +69,9 @@ async function boot() {
   // N: day / night, M: music on / off (keys only - no on-screen UI)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyN') daynight.toggle();
+    if (e.code === 'KeyN' && valley.free) daynight.toggle(); // the story sets the time of day itself
     else if (e.code === 'KeyV' && !game.modal()) views.next();
-    else if (e.code === 'KeyM') music.toggle();
+    // M (sound on / off) is handled by Cloud Valley (src/nilo/valley.js), which has its own music
   });
 
   // The tiles cast shadows through BatchedMeshes, everything else through plain meshes.

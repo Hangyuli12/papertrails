@@ -8,16 +8,15 @@ import { createUI } from './ui.js';
 import { initSfx, setSfxMuted, setSfxVolume, sfx, audioCtx } from './sfx.js';
 import { runStory } from './story.js';
 import { voice } from './voice.js';
+import { score } from './score.js';
 import { settings, setSetting, onSetting } from './settings.js';
 import { openMenu } from './menu.js';
 import { createStickers } from './stickers.js';
-import { CONFIG } from '../core/config.js';
 
 const NILO_POSES = ['nilo_idle', 'nilo_run', 'nilo_blow', 'nilo_sigh', 'nilo_puff', 'nilo_oops', 'nilo_hold', 'nilo_happy', 'nilo_shy', 'nilo_sit', 'nilo_fly', 'nilo_cloud'];
 const CLOUD_POSES = ['cloud_smile', 'cloud_sad', 'cloud_ask', 'cloud_happy', 'cloud_scared', 'cloud_gasp', 'cloud_tumble'];
 const HOLD_BIG = 0.38; // seconds held before a puff counts as a big one
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-const MUSIC_GAIN = CONFIG.audio.music.gain;
 
 export async function createValley({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, music, views }) {
   const cards = await loadCards(renderer);
@@ -184,6 +183,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
 
       props.update(dt, cam);
       stickers.update(dt, cam);
+      if (audioCtx()) score.play(daynight.night ? 'night' : 'day');
 
       // dialogue framing: slide the look target toward whoever Nilo is talking to, so both are in the picture
       if (valley.focus) {
@@ -241,8 +241,8 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     setSfxMuted(!on);
     setSfxVolume(settings.sfx);
     voice.setVolume(on ? settings.voice : 0);
-    CONFIG.audio.music.gain = MUSIC_GAIN * settings.music;
-    if (music.on !== (on && settings.music > 0)) music.toggle(); else if (music.refresh) music.refresh();
+    score.setVolume(on ? settings.music : 0);
+    if (music.on) music.toggle(); // the engine's felt piano gives way to the Cloud Valley score (score.js)
   }
   applySound();
   onSetting((k) => { if (k === 'music' || k === 'sfx' || k === 'voice') applySound(); });
@@ -319,6 +319,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' && !document.querySelector('.nilo-page')) menu();
     else if (valley.paused) return;
+    else if (e.code === 'KeyM') ui.soundIcon((valley.soundOn = !valley.soundOn, applySound(), valley.soundOn));
     else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomTo(views.zoom / ZSTEP);
     else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomTo(views.zoom * ZSTEP);
   });
