@@ -2,6 +2,7 @@
 // story's own AudioContext (sfx.js), which the Play button has already unlocked, so iPhone / iPad play them too.
 // A line is found by its text: the story keeps its subtitles, voice.js strips the markup and matches.
 import { audioCtx } from './sfx.js';
+import { score } from './score.js';
 
 const BASE = import.meta.env.BASE_URL + 'nilo/voice/';
 const LINES = {
@@ -84,8 +85,9 @@ export const voice = {
     src.connect(gain);
     const me = { src, done: null };
     current = me;
+    score.duck(true);
     await new Promise((resolve) => { me.done = resolve; src.onended = resolve; src.start(); });
-    if (current === me) current = null;
+    if (current === me) { current = null; score.duck(false); }
     return true;
   },
   /** Cut the line that is playing (the reader tapped on). */
@@ -94,6 +96,7 @@ export const voice = {
     const c = current; current = null;
     try { c.src.onended = null; c.src.stop(); } catch (e) { /* already ended */ }
     if (c.done) c.done();
+    score.duck(false);
   },
   get speaking() { return !!current; },
 };

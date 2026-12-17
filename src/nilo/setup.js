@@ -60,9 +60,13 @@ Object.assign(SUNSET, {
   post: { exposure: 0.86, saturation: 1.1, tint: [1.08, 0.95, 0.95], shadowTint: '#3a1838', aoTint: '#4a2840' },
 });
 
-// phones and tablets: the 'med' quality (half the shadow map, lighter post) keeps the frame rate up; the menu can
-// pick one for good (Smooth = low, Standard = med, Beautiful = high)
+// Picture quality. The menu can pick one for good (Smooth = low, Standard = med, Beautiful = high); on Auto, phones
+// get the light 'low' stack (no bloom / AO / MSAA, small shadow map) at a sharper pixel ratio than the engine's
+// low, tablets and small laptops 'med', everything else 'high'. valley.js lowers the pixel ratio further if the frame
+// rate stays poor.
+const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+const small = typeof screen !== 'undefined' ? Math.min(screen.width, screen.height) : 2000;
+if (coarse) QUALITY.low.maxDpr = 1.5;
 if (settings.quality !== 'auto' && QUALITY[settings.quality]) CONFIG.DEFAULT_QUALITY = settings.quality;
-else if (typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || Math.max(screen.width, screen.height) < 1100)) {
-  CONFIG.DEFAULT_QUALITY = 'med';
-}
+else if (coarse && small < 600) CONFIG.DEFAULT_QUALITY = 'low';
+else if (coarse || (typeof screen !== 'undefined' && Math.max(screen.width, screen.height) < 1100)) CONFIG.DEFAULT_QUALITY = 'med';

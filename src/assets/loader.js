@@ -176,8 +176,21 @@ function buildPlaceholderTraveller(materials) {
 const warnings = [];
 function warn(...a) { warnings.push(a.join(' ')); console.warn('[assets]', ...a); }
 
-async function loadGLTF(url) {
+async function loadGLTF(url, { gz = false } = {}) {
   try {
+    // Cloud Valley: the big tile file also ships gzipped (a quarter of the size); inflate it here when the browser can
+    if (gz && typeof DecompressionStream === 'function') {
+      try {
+        const res = await fetch(url + '.gz');
+        if (res.ok) {
+          let buf = await res.arrayBuffer();
+          const head = new Uint8Array(buf, 0, 2);
+          // still gzipped (a static host sends the .gz as it is) -> inflate; some servers inflate it for us already
+          if (head[0] === 0x1f && head[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+          return await new GLTFLoader().parseAsync(buf, url.slice(0, url.lastIndexOf('/') + 1));
+        }
+      } catch (e) { /* fall back to the plain file */ }
+    }
     return await new GLTFLoader().loadAsync(url);
   } catch (err) {
     warn('could not load', url, '-', err && err.message ? err.message : String(err));
@@ -265,7 +278,7 @@ async function fetchJSON(url) {
 }
 
 /** Paper, page and print maps from the runtime texture manifest (tolerates absence). */
-async function loadTextures(A, anisotropy) {
+async function loadTextures(A, anisotropy, small = false) {
   const out = { paper: null, paperNormal: null, paperRough: null, manifest: null };
   const jobs = [];
   const manifest = await fetchJSON(A.manifestUrl);
@@ -275,7 +288,7 @@ async function loadTextures(A, anisotropy) {
       const e = manifest[key];
       if (!e || typeof e !== 'object' || !e.file) continue;
       const wrap = String(e.wrap || 'repeat');
-      jobs.push(loadTexture(A.texturesBase + e.file, { srgb: e.colorSpace === 'srgb', repeat: wrap.indexOf('repeat') >= 0, flipY: e.flipY !== false, anisotropy })
+      jobs.push(loadTexture(A.texturesBase + (small && e.fileSmall ? e.fileSmall : e.file), { srgb: e.colorSpace === 'srgb', repeat: wrap.indexOf('repeat') >= 0, flipY: e.flipY !== false, anisotropy })
         .then((t) => {
           if (!t) { warn('texture missing:', e.file); return; }
           if (wrap === 'repeat,clamp') { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; }
@@ -315,7 +328,7 @@ export async function loadAssets({ materials, renderer, quality } = {}) {
   const noTex = () => ({ paper: null, paperNormal: null, paperRough: null, manifest: null });
 
   const [tilesGltf, travGltf, textures, meta] = await Promise.all([
-    loadGLTF(A.tilesUrl), loadGLTF(A.travellerUrl), loadTextures(A, anisotropy).catch(noTex), fetchJSON(A.metaUrl),
+    loadGLTF(A.tilesUrl, { gz: true }), loadGLTF(A.travellerUrl), loadTextures(A, anisotropy, quality !== 'high').catch(noTex), fetchJSON(A.metaUrl),
   ]);
 
   const protos = new Map();

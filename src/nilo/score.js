@@ -10,6 +10,7 @@ const bufs = {};
 const voices = {}; // name -> { src, gain }
 let out = null;
 let level = 0.7;
+let ducked = false;
 let want = null; // 'day' | 'night'
 
 function load(name) {
@@ -53,10 +54,16 @@ export const score = {
     }
     if (name) start(name);
   },
+  /** Dip the music under a spoken line. */
+  duck(on) {
+    ducked = on;
+    const ctx = audioCtx();
+    if (out && ctx) out.gain.setTargetAtTime(level * 0.55 * (on ? 0.35 : 1), ctx.currentTime, on ? 0.12 : 0.5);
+  },
   /** 0..1 (0 = silent). */
   setVolume(v) {
     level = v;
     const ctx = audioCtx();
-    if (out && ctx) out.gain.setTargetAtTime(v * 0.55, ctx.currentTime, 0.15);
+    if (out && ctx) out.gain.setTargetAtTime(v * 0.55 * (ducked ? 0.35 : 1), ctx.currentTime, 0.15);
   },
 };

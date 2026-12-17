@@ -148,7 +148,7 @@ html, body, canvas#atlas { cursor: auto !important; }
 /* menu / settings */
 .nilo-menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto; background: rgba(60,80,110,0.35); padding: 14px; }
 .nilo-menu.hide { display: none; }
-.nilo-menu .nilo-card { width: min(520px, 100%); max-height: calc(100vh - 28px); overflow-y: auto; text-align: left; padding: 22px clamp(18px, 4vw, 34px); }
+.nilo-menu .nilo-card { width: min(520px, 100%); max-height: calc(100vh - 28px); max-height: calc(100dvh - 28px); overflow-y: auto; text-align: left; padding: 22px clamp(18px, 4vw, 34px); }
 .nilo-menu h2 { font-family: 'NiloTitle', Georgia, serif; color: #2f6b3a; margin: 0 0 6px; font-size: 30px; text-align: center; }
 .nilo-menu h3 { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: #9a8366; margin: 18px 0 8px; }
 .nilo-menu .row { display: flex; align-items: center; gap: 12px; margin: 8px 0; font-size: 18px; }
@@ -169,6 +169,16 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-menu .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 .nilo-menu .actions .nilo-btn { padding: 11px 22px; font-size: 18px; margin: 0; }
 .nilo-menu .actions .nilo-btn.plain { background: #fff; color: #8b6f52; box-shadow: 0 3px 0 #e5d8c0; border: 2px solid #e5d8c0; }
+.nilo-menu .nilo-card { width: min(400px, 100%); }
+.nilo-menu .list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.nilo-menu .list .nilo-btn { margin: 0 0 6px; }
+.nilo-menu .item { display: flex; align-items: center; gap: 12px; width: 100%; border: 2px solid #e5d8c0; background: #fff; border-radius: 16px; padding: 11px 14px; font-size: 19px; color: #5b4632; text-align: left; }
+.nilo-menu .item i { font-style: normal; width: 28px; text-align: center; }
+.nilo-menu .item u { text-decoration: none; margin-left: auto; color: #b9a98e; font-size: 24px; line-height: 1; }
+.nilo-menu .back { position: absolute; left: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f3ead9; font-size: 26px; line-height: 1; color: #8b6f52; }
+.nilo-menu .note.big { font-size: 17px; text-align: center; margin: 14px 0; }
+.nilo-menu .row { margin: 16px 0; }
+@media (max-height: 520px) { .nilo-menu .list { display: grid; grid-template-columns: 1fr 1fr; } .nilo-menu .list .nilo-btn { grid-column: 1 / -1; } .nilo-menu .nilo-card { width: min(560px, 100%); padding-top: 14px; padding-bottom: 14px; } }
 .nilo-menu .close { position: absolute; right: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f3ead9; font-size: 20px; color: #8b6f52; }
 `;
 

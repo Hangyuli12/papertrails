@@ -12,6 +12,8 @@ import { score } from './score.js';
 import { settings, setSetting, onSetting } from './settings.js';
 import { openMenu } from './menu.js';
 import { createStickers } from './stickers.js';
+import { QUALITY } from '../core/config.js';
+import { state } from '../core/state.js';
 
 const NILO_POSES = ['nilo_idle', 'nilo_run', 'nilo_blow', 'nilo_sigh', 'nilo_puff', 'nilo_oops', 'nilo_hold', 'nilo_happy', 'nilo_shy', 'nilo_sit', 'nilo_fly', 'nilo_cloud'];
 const CLOUD_POSES = ['cloud_smile', 'cloud_sad', 'cloud_ask', 'cloud_happy', 'cloud_scared', 'cloud_gasp', 'cloud_tumble'];
@@ -88,6 +90,26 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     }
   }
 
+  // Auto quality: if the frame rate stays under ~24 fps for a few seconds, render fewer pixels (down to 1x).
+  const autoQ = settings.quality === 'auto' && !new URLSearchParams(location.search).has('debug');
+  let lastT = 0; let frameMs = 16; let slowFor = 0; let warm = 0;
+  function watchFrameRate() {
+    if (!autoQ) return;
+    const now = performance.now();
+    const d = now - lastT; lastT = now;
+    if (d <= 0 || d > 500 || document.hidden) return; // first frame, a hitch, a hidden tab: not a measurement
+    frameMs += (d - frameMs) * 0.05;
+    warm += d;
+    if (warm < 6000) return;
+    slowFor = frameMs > 42 ? slowFor + d : 0;
+    const q = QUALITY[state.quality];
+    if (slowFor > 4000 && q && q.maxDpr > 1) {
+      q.maxDpr = Math.max(1, Math.min(q.maxDpr, window.devicePixelRatio || 1) - 0.25);
+      window.dispatchEvent(new Event('resize'));
+      slowFor = 0; warm = 3000;
+    }
+  }
+
   let pulseUntil = 0; let pulsePose = null;
   let idleT = 0; let nudging = false;
   let nightGlow = 0.04;
@@ -122,12 +144,14 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     daynight, music, views, follow, voice, settings, touch: TOUCH,
     soundOn: true,
     paused: false,
+    holdNeed: 2.5, // seconds the Puff must be held in 'hold' mode
     focus: null, // a world point to keep in frame next to Nilo while they talk
     stickers: null,
     /** Story hooks for the menu (chapter jumps, title page); set by story.js. */
     hooks: { onChapter: null, onTitle: null },
     update(dt) {
       clock += dt;
+      watchFrameRate();
       const cam = follow.camera;
       const p = traveller.position;
       nilo.group.position.set(p.x, p.y + valley.niloLift, p.z);
@@ -144,7 +168,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
         puffState.held += dt;
         if (valley.puffMode === 'hold') {
           valley.niloPose = 'nilo_hold';
-          ui.puff.ring(puffState.held / 2.5);
+          ui.puff.ring(puffState.held / valley.holdNeed);
           for (const l of puffListeners) l({ kind: 'holding', held: puffState.held });
         } else if (puffState.held > HOLD_BIG * 0.8 && valley.puffMode === 'normal') {
           if (!puffState.inhaled) { puffState.inhaled = true; sfx.inhale(); }
