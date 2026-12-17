@@ -16,10 +16,17 @@ npm run build    # static site in dist/
 ```
 
 Controls: tap / click the ground to walk (or WASD / arrow keys). **Puff** button (or Space): tap for a little puff,
-hold for a big one. N = day / night, V = camera view, M = music.
+hold for a big one. Zoom with + / − (buttons or keys), the mouse wheel or a pinch. ⚙️ or Esc opens the menu (pauses):
+music / sounds / voices volume, show the words, turn the page by itself, picture quality, chapters, start over.
+N = day / night (free play), V = camera view, M = sound on / off. Progress, settings and the cloud stickers found are
+kept in localStorage.
+
+Voices: `public/nilo/voice/*.mp3` (Qwen3-TTS takes from the Cloud Valley film plus three made for the game, source
+files in `tools/nilo/voice-in/`); `src/nilo/voice.js` finds a take by the line's text. Music: two loops made by
+`tools/nilo/make_music.py` (numpy + scipy + ffmpeg) into `public/nilo/music/`.
 
 URL options: `?chapter=1..5` start at a chapter, `?autotalk=1` dialogue turns by itself, `?quality=low|med|high`,
-`?debug=1` exposes `window.__pt` for scripted stepping.
+`?autoplay=1` skips the title page, `?debug=1` exposes `window.__pt` for scripted stepping.
 
 ## What the Cloud Valley mode changes
 
