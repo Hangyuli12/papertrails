@@ -1,19 +1,16 @@
 // The ⚙️ menu: pauses the game; volumes, subtitles, auto-advance, picture quality, chapters, start over.
 import { settings, setSetting, progress, resetProgress } from './settings.js';
+import { book, bookUrl } from './book.js';
+import { BOOKS } from '../books/index.js';
 
-export const CHAPTERS = [
-  { n: 1, title: 'The windmill' },
-  { n: 2, title: 'Little Cloud' },
-  { n: 3, title: 'Dandelions' },
-  { n: 4, title: 'The sunset' },
-  { n: 5, title: 'The hat' },
-];
 const QUALITY = [['auto', 'Auto'], ['low', 'Smooth'], ['med', 'Standard'], ['high', 'Beautiful']];
 
-/** Open the menu. hooks: { onClose(), onChapter(n), onTitle() }. Sound and reading controls on the first page; chapters, picture and start over on sub-pages. */
+/** Open the menu. hooks: { onClose(), onChapter(n), onTitle(), onShelf() }. Sound and reading controls on the first page; chapters, picture and start over on sub-pages. */
 export function openMenu(ui, hooks) {
   const el = document.createElement('div');
-  const unlocked = progress.done ? 5 : Math.max(1, progress.chapter);
+  const CHAPTERS = book.chapters.map((c, i) => ({ n: i + 1, title: c.title }));
+  const unlocked = progress.done ? CHAPTERS.length : Math.max(1, progress.chapter);
+  const shelf = Object.keys(BOOKS).length > 1;
   const PAGES = {
     // the everyday controls sit on the first page; the rarely used ones are one tap away
     main: ['Paused', `<button class="nilo-btn wide" data-do="resume">▶ Keep playing</button>
@@ -26,12 +23,13 @@ export function openMenu(ui, hooks) {
         <button class="item" data-go="chapters"><i>📚</i>Chapters<u>›</u></button>
         <button class="item" data-go="picture"><i>🖼️</i>Picture<u>›</u></button>
         <button class="item" data-do="title"><i>🏠</i>Title page</button>
+        ${shelf ? '<button class="item" data-do="shelf"><i>📖</i>Other stories</button>' : ''}
         <button class="item" data-go="reset"><i>↺</i>Start over<u>›</u></button></div>
       <p class="note ver">Version ${__NILO_BUILD__}</p>`],
     picture: ['Picture', `<div class="seg">${QUALITY.map(([k, l]) => `<button data-q="${k}">${l}</button>`).join('')}</div>
       <p class="note">Smooth is kinder to older phones. Changing it reloads the page.</p>`],
     chapters: ['Chapters', `<div class="chapters">${CHAPTERS.map((c) => `<button data-ch="${c.n}" ${c.n > unlocked ? 'disabled' : ''}><b>${c.n}</b> · ${c.n > unlocked ? '🔒' : c.title}</button>`).join('')}</div>`],
-    reset: ['Start over?', `<p class="note big">This forgets your chapter and the little clouds you found.</p>
+    reset: ['Start over?', `<p class="note big">This forgets your chapter${book.stickers ? ' and the ' + book.stickers.plural + ' you found' : ''}.</p>
       <div class="actions"><button class="nilo-btn alt" data-do="reset">Yes, start over</button><button class="nilo-btn plain" data-go="main">No</button></div>`],
   };
   let close = null;
@@ -62,6 +60,7 @@ export function openMenu(ui, hooks) {
         if (what === 'resume') done(hooks.onClose);
         else if (what === 'title') done(hooks.onTitle);
         else if (what === 'reset') { resetProgress(); done(hooks.onTitle); }
+        else if (what === 'shelf') done(hooks.onShelf);
       });
     }
   }

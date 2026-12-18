@@ -1,9 +1,10 @@
-// Cloud Valley character cards: thick die-cut stickers of the book art (public/nilo/*.webp + cards.json, built by
-// tools/nilo/build_cards.py). A card is the art's outline extruded to card thickness: printed front and back, a pale
+// Character cards: thick die-cut stickers of the book art (public/books/<id>/*.webp + cards.json, built by
+// tools/books/build_cards.py). A card is the art's outline extruded to card thickness: printed front and back, a pale
 // paper core on the cut edge, a real cast shadow. Origin = bottom centre of the art, card in the XY plane, facing +Z.
 import * as THREE from 'three';
 
-const BASE = import.meta.env.BASE_URL + 'nilo/';
+import { BOOK_BASE as BASE } from './book.js';
+
 const THICK = 0.014;
 
 export async function loadCards(renderer) {
@@ -28,17 +29,17 @@ export async function loadCards(renderer) {
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / W + 0.5, pos.getY(i) / H);
       uv.needsUpdate = true;
       geo.computeVertexNormals();
-      // a little self-light (emissive = the print) so the cast stays readable at night; valley.js scales it
+      // a little self-light (emissive = the print) so the cast stays readable at night; stage.js scales it
       const face = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.FrontSide, emissiveMap: tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0 });
       cache[name] = { name, geo, mats: [face, edge], height: H, width: W, facing: m.facing };
       resolve();
-    }, undefined, () => { console.warn('[nilo] card failed', name); resolve(); });
+    }, undefined, () => { console.warn('[kit] card failed', name); resolve(); });
   })));
 
   /** A new mesh of card `name` (shared geometry + materials). */
   function mesh(name) {
     const c = cache[name];
-    if (!c) throw new Error('[nilo] no card ' + name);
+    if (!c) throw new Error('[kit] no card ' + name);
     const m = new THREE.Mesh(c.geo, c.mats);
     m.name = 'card:' + name;
     m.castShadow = true;

@@ -1,6 +1,6 @@
 """Cloud Valley background music: two seamless loops (day, night) in the style of the film score
-(music box, pizzicato, harp, soft pads; C major). Pure numpy. Writes public/nilo/music/{day,night}.mp3 via ffmpeg.
-Run from the repo root: python3 tools/nilo/make_music.py"""
+(music box, pizzicato, harp, soft pads; C major). Pure numpy. Writes public/books/cloud/music/{day,night}.mp3 via ffmpeg.
+Run from the repo root: python3 tools/books/cloud/make_music.py"""
 import numpy as np, subprocess, wave, os
 from scipy.signal import butter, lfilter
 
@@ -89,12 +89,12 @@ def night(add):
         t += 6.0
 
 def write(name, x):
-    os.makedirs('public/nilo/music', exist_ok=True)
+    os.makedirs('public/books/cloud/music', exist_ok=True)
     wav = f'/tmp/nilo_{name}.wav'
     with wave.open(wav, 'wb') as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-b:a', '96k', f'public/nilo/music/{name}.mp3'], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-b:a', '96k', f'public/books/cloud/music/{name}.mp3'], check=True)
 
 write('day', render(64.0, day))
 write('night', render(48.0, night))
