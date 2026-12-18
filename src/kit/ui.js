@@ -1,11 +1,12 @@
-// Cloud Valley overlay UI (plain DOM over the canvas): title page, story dialogue, goal banner, the big Puff button,
+// Overlay UI (plain DOM over the canvas): title page, story dialogue, goal banner, the big action button,
 // a target marker, WHOOSH lettering, sky tints and the end page. Large, touch-first controls for small hands.
-const BASE = import.meta.env.BASE_URL;
-const IMG = (card) => BASE + 'nilo/' + card + '.webp';
+import { BASE, BOOK_BASE, book } from './book.js';
+
+const IMG = (card) => BOOK_BASE + card + '.webp';
 
 const CSS = `
-@font-face { font-family: 'NiloRound'; src: url('${BASE}nilo/fonts/Nunito-Bold.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'NiloTitle'; src: url('${BASE}nilo/fonts/Fraunces-Bold.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'NiloRound'; src: url('${BASE}kit/fonts/Nunito-Bold.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'NiloTitle'; src: url('${BASE}kit/fonts/Fraunces-Bold.ttf') format('truetype'); font-display: swap; }
 .nilo-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; font-family: 'NiloRound', 'Nunito', system-ui, sans-serif; color: #3d2c1e;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .nilo-ui * { box-sizing: border-box; }
@@ -38,7 +39,7 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-bubble.narrator { padding-left: 26px; background: #fdf6e3; font-style: italic; }
 .nilo-bubble img { position: absolute; left: 10px; bottom: 8px; width: 116px; height: 130px; object-fit: contain; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.18)); }
 .nilo-bubble .who { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: #5fae4e; margin-bottom: 4px; }
-.nilo-bubble .who.cloud { color: #e07a97; } .nilo-bubble .who.baker { color: #c46a3a; }
+
 .nilo-bubble .line { font-size: clamp(19px, 3.2vw, 25px); line-height: 1.3; }
 .nilo-bubble .next { position: absolute; right: 16px; bottom: 10px; font-size: 22px; color: #5fae4e; animation: niloNudge 1s ease-in-out infinite; }
 @keyframes niloIn { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -52,15 +53,15 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-goal.hide { opacity: 0; transform: translate(-50%, -20px); }
 .nilo-goal .star { font-size: 22px; }
 
-/* puff button */
-.nilo-puff { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%;
+/* action button */
+.nilo-act { position: fixed; right: calc(22px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%;
   border: 4px solid #fff; background: #8fd0ef; box-shadow: 0 5px 0 #5ea8cc, 0 10px 24px rgba(30,70,110,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-size: 17px; color: #fff; text-shadow: 0 1px 2px rgba(0,60,100,0.4); touch-action: none; transition: transform 0.1s, opacity 0.3s; }
-.nilo-puff img { width: 64px; height: 56px; object-fit: contain; margin-top: -6px; pointer-events: none; }
-.nilo-puff.down { transform: scale(0.94) translateY(3px); box-shadow: 0 2px 0 #5ea8cc; }
-.nilo-puff.hide { opacity: 0; pointer-events: none; }
-.nilo-puff.glow { animation: niloGlow 1.2s ease-in-out infinite; }
-.nilo-puff svg { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); pointer-events: none; }
+.nilo-act img { width: 64px; height: 56px; object-fit: contain; margin-top: -6px; pointer-events: none; }
+.nilo-act.down { transform: scale(0.94) translateY(3px); box-shadow: 0 2px 0 #5ea8cc; }
+.nilo-act.hide { opacity: 0; pointer-events: none; }
+.nilo-act.glow { animation: niloGlow 1.2s ease-in-out infinite; }
+.nilo-act svg { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); pointer-events: none; }
 @keyframes niloGlow { 50% { box-shadow: 0 5px 0 #5ea8cc, 0 0 0 12px rgba(255,255,255,0.55), 0 10px 24px rgba(30,70,110,0.3); } }
 
 /* small round buttons top-right */
@@ -87,7 +88,7 @@ html, body, canvas#atlas { cursor: auto !important; }
   box-shadow: 0 6px 20px rgba(40,60,90,0.2); opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
 .nilo-toast.on { opacity: 1; }
 
-/* zoom buttons (right side, above the Puff button) */
+/* zoom buttons (right side, above the action button) */
 .nilo-hud, .nilo-zoom { z-index: 3; }
 .nilo-coach, .nilo-hand { z-index: 4; }
 .nilo-menu { z-index: 6; }
@@ -107,8 +108,8 @@ html, body, canvas#atlas { cursor: auto !important; }
   box-shadow: 0 8px 24px rgba(20,50,30,0.3); opacity: 0; transition: opacity 0.35s, transform 0.35s; pointer-events: none; }
 .nilo-coach.on { opacity: 1; }
 .nilo-coach::after { content: ''; position: absolute; width: 16px; height: 16px; background: #2f6b3a; transform: rotate(45deg); }
-.nilo-coach.at-puff { right: calc(150px + env(safe-area-inset-right)); bottom: calc(46px + env(safe-area-inset-bottom)); }
-.nilo-coach.at-puff::after { right: -7px; bottom: 30px; }
+.nilo-coach.at-action { right: calc(150px + env(safe-area-inset-right)); bottom: calc(46px + env(safe-area-inset-bottom)); }
+.nilo-coach.at-action::after { right: -7px; bottom: 30px; }
 .nilo-coach.at-zoom { right: calc(84px + env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); }
 .nilo-coach.at-zoom::after { right: -7px; top: calc(50% - 8px); }
 .nilo-coach.at-top { left: 50%; top: calc(74px + env(safe-area-inset-top)); transform: translateX(-50%); text-align: center; }
@@ -141,8 +142,8 @@ html, body, canvas#atlas { cursor: auto !important; }
   .nilo-goal.hide { transform: translateY(-20px); }
   .nilo-coach.at-top { top: auto; bottom: calc(160px + env(safe-area-inset-bottom)); }
   .nilo-coach.at-top::after { display: none; }
-  .nilo-coach.at-puff { right: calc(16px + env(safe-area-inset-right)); bottom: calc(150px + env(safe-area-inset-bottom)); }
-  .nilo-coach.at-puff::after { right: 46px; bottom: -7px; }
+  .nilo-coach.at-action { right: calc(16px + env(safe-area-inset-right)); bottom: calc(150px + env(safe-area-inset-bottom)); }
+  .nilo-coach.at-action::after { right: 46px; bottom: -7px; }
 }
 
 /* menu / settings */
@@ -188,9 +189,10 @@ html, body, canvas#atlas { cursor: auto !important; }
 .nilo-menu .close { position: absolute; right: 12px; top: 10px; width: 40px; height: 40px; border-radius: 50%; border: none; background: #f3ead9; font-size: 20px; color: #8b6f52; }
 `;
 
-const NAMES = { nilo: 'Nilo', cloud: 'Little Cloud', baker: 'Baker', narrator: '' };
 
 export function createUI() {
+  const SPEAKERS = book.speakers; // id -> { name, color }
+  const ACT = book.action; // { label, card, loud }
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -202,11 +204,11 @@ export function createUI() {
     <div class="nilo-goal hide"><span class="star">⭐</span><span class="text"></span></div>
     <div class="nilo-hud hide"><button class="sun hide" aria-label="Day or night">🌙</button><button class="sound" aria-label="Sound">🔊</button><button class="menu" aria-label="Menu and settings">⚙️</button></div>
     <div class="nilo-zoom hide"><button class="in" aria-label="Zoom in">+</button><button class="out" aria-label="Zoom out">−</button></div>
-    <div class="nilo-stickers hide"><img src="${IMG('cloud_smile')}" alt=""><span>0 / 10</span></div>
+    <div class="nilo-stickers hide"><img src="${book.stickers ? IMG(book.stickers.cards[0]) : ''}" alt=""><span></span></div>
     <div class="nilo-coach"></div>
     <div class="nilo-hand"><span>👆</span></div>
-    <button class="nilo-puff hide" aria-label="Puff"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 50 50)"/></svg><img src="${IMG('nilo_blow')}" alt="">Puff</button>
-    <div class="nilo-whoosh">WHOOOOSH!</div>
+    <button class="nilo-act hide" aria-label="${ACT.label}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289" transform="rotate(-90 50 50)"/></svg><img src="${IMG(ACT.card)}" alt="">${ACT.label}</button>
+    <div class="nilo-whoosh"></div>
     <div class="nilo-toast"></div>
     <div class="nilo-talk hide"><div class="nilo-bubble"><img alt=""><div class="who"></div><div class="line"></div><div class="next">▶</div></div></div>
     <div class="nilo-fade"></div>`;
@@ -214,7 +216,7 @@ export function createUI() {
   const $ = (s) => root.querySelector(s);
   const talk = $('.nilo-talk'); const bubble = $('.nilo-bubble'); const who = $('.who'); const line = $('.line'); const portrait = $('.nilo-bubble img');
   const goalEl = $('.nilo-goal'); const marker = $('.nilo-marker');
-  const puffBtn = $('.nilo-puff'); const ring = puffBtn.querySelector('circle');
+  const actBtn = $('.nilo-act'); const ring = actBtn.querySelector('circle');
   const whoosh = $('.nilo-whoosh'); const sky = $('.nilo-sky'); const fade = $('.nilo-fade'); const toastEl = $('.nilo-toast');
   const hud = $('.nilo-hud'); const zoomEl = $('.nilo-zoom'); const stickerEl = $('.nilo-stickers'); const coachEl = $('.nilo-coach'); const handEl = $('.nilo-hand');
 
@@ -225,15 +227,15 @@ export function createUI() {
     if (advance && (e.code === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) { e.preventDefault(); e.stopPropagation(); advance(); }
   }, true);
 
-  // ---- puff button: press / release, also Space ----
-  const puffHandlers = { down: null, up: null };
+  // ---- action button: press / release, also Space ----
+  const actHandlers = { down: null, up: null };
   let pressed = false;
-  const press = () => { if (pressed || puffBtn.classList.contains('hide')) return; pressed = true; puffBtn.classList.add('down'); if (puffHandlers.down) puffHandlers.down(); };
-  const release = () => { if (!pressed) return; pressed = false; puffBtn.classList.remove('down'); if (puffHandlers.up) puffHandlers.up(); };
-  puffBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); puffBtn.setPointerCapture(e.pointerId); press(); });
-  puffBtn.addEventListener('pointerup', (e) => { e.preventDefault(); release(); });
-  puffBtn.addEventListener('pointercancel', release);
-  puffBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  const press = () => { if (pressed || actBtn.classList.contains('hide')) return; pressed = true; actBtn.classList.add('down'); if (actHandlers.down) actHandlers.down(); };
+  const release = () => { if (!pressed) return; pressed = false; actBtn.classList.remove('down'); if (actHandlers.up) actHandlers.up(); };
+  actBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); actBtn.setPointerCapture(e.pointerId); press(); });
+  actBtn.addEventListener('pointerup', (e) => { e.preventDefault(); release(); });
+  actBtn.addEventListener('pointercancel', release);
+  actBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !advance && !e.repeat) { e.preventDefault(); press(); } });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); release(); } });
 
@@ -247,7 +249,7 @@ export function createUI() {
         el.className = 'nilo-page';
         el.innerHTML = `<div class="nilo-card"><div class="art">${art.map((a) => `<img class="${a.small ? 'small' : ''}" src="${IMG(a.card)}" alt="">`).join('')}</div>
           <h1>${title}</h1><p>${text}</p><div class="btns"></div>
-          ${link ? '<a class="link" href="https://talepine.com" target="_blank" rel="noopener">Read the story at <b>talepine.com</b></a>' : ''}</div>`;
+          ${link ? `<a class="link" href="${book.readUrl || 'https://talepine.com'}" target="_blank" rel="noopener">Read the story at <b>talepine.com</b></a>` : ''}</div>`;
         const btns = el.querySelector('.btns');
         for (const b of buttons) {
           const btn = document.createElement('button');
@@ -259,15 +261,17 @@ export function createUI() {
         root.appendChild(el);
       });
     },
-    /** One line of dialogue; resolves when the reader taps on. speaker: nilo | cloud | baker | narrator */
+    /** One line of dialogue; resolves when the reader taps on. speaker: an id from the book's `speakers`, or 'narrator' */
     say(speaker, text, card, { voiced = false, subtitles = true } = {}) {
       return new Promise((resolve) => {
         talk.classList.remove('hide');
         bubble.classList.toggle('narrator', speaker === 'narrator');
         bubble.classList.toggle('voiced', voiced);
         bubble.classList.toggle('nosubs', voiced && !subtitles);
+        const sp = SPEAKERS[speaker] || {};
         who.className = 'who ' + speaker;
-        who.innerHTML = (NAMES[speaker] || '') + '<span class="speaking">🔊</span>';
+        who.style.color = sp.color || '';
+        who.innerHTML = (sp.name || '') + '<span class="speaking">🔊</span>';
         line.innerHTML = text;
         if (card && speaker !== 'narrator') { portrait.src = IMG(card); portrait.style.display = ''; } else portrait.style.display = 'none';
         bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = '';
@@ -297,15 +301,15 @@ export function createUI() {
       marker.classList.remove('hide');
       marker.style.transform = `translate(${x}px, ${y}px)`;
     },
-    puff: {
-      on(down, up) { puffHandlers.down = down; puffHandlers.up = up; },
-      show(v) { puffBtn.classList.toggle('hide', !v); if (!v) release(); },
-      glow(v) { puffBtn.classList.toggle('glow', !!v); },
+    action: {
+      on(down, up) { actHandlers.down = down; actHandlers.up = up; },
+      show(v) { actBtn.classList.toggle('hide', !v); if (!v) release(); },
+      glow(v) { actBtn.classList.toggle('glow', !!v); },
       /** progress ring 0..1 (holding) */
       ring(u) { ring.style.strokeDashoffset = String(289 * (1 - Math.max(0, Math.min(1, u)))); },
       get pressed() { return pressed; },
     },
-    whoosh(text = 'WHOOOOSH!') { whoosh.textContent = text; whoosh.classList.remove('go'); void whoosh.offsetWidth; whoosh.classList.add('go'); },
+    whoosh(text = ACT.loud || '') { whoosh.textContent = text; whoosh.classList.remove('go'); void whoosh.offsetWidth; whoosh.classList.add('go'); },
     /** Colour wash over the scene: css background + opacity. */
     sky(background, opacity) { if (background) sky.style.background = background; sky.style.opacity = String(opacity); },
     flash(on) { fade.style.opacity = on ? '1' : '0'; },
@@ -328,14 +332,14 @@ export function createUI() {
     soundIcon(on) { hud.querySelector('.sound').textContent = on ? '🔊' : '🔈'; },
     /** Grey out a zoom button at the end of the range. */
     zoomLimits(atIn, atOut) { zoomEl.querySelector('.in').disabled = atIn; zoomEl.querySelector('.out').disabled = atOut; },
-    /** Cloud stickers found (null hides the counter). */
+    /** Stickers found (null hides the counter). */
     stickers(n, total) {
       if (n == null) { stickerEl.classList.add('hide'); return; }
       stickerEl.classList.remove('hide');
       const t = stickerEl.querySelector('span');
       if (t.textContent !== `${n} / ${total}`) { t.textContent = `${n} / ${total}`; stickerEl.classList.add('pop'); setTimeout(() => stickerEl.classList.remove('pop'), 250); }
     },
-    /** A tip bubble pointing at a control: at = puff | zoom | top | mid. null hides it. */
+    /** A tip bubble pointing at a control: at = action | zoom | top | mid. null hides it. */
     coach(html, at = 'top') {
       if (!html) { coachEl.classList.remove('on'); return; }
       coachEl.className = 'nilo-coach at-' + at;
@@ -350,8 +354,8 @@ export function createUI() {
       handEl.classList.toggle('hold', hold);
       handEl.style.transform = `translate(${x - 14}px, ${y - 4}px)`;
     },
-    /** The hand over the Puff button. */
-    handOnPuff(hold = false) { const r = puffBtn.getBoundingClientRect(); ui.hand(r.left + r.width * 0.5, r.top + r.height * 0.55, { hold }); },
+    /** The hand over the action button. */
+    handOnAction(hold = false) { const r = actBtn.getBoundingClientRect(); ui.hand(r.left + r.width * 0.5, r.top + r.height * 0.55, { hold }); },
     nudgeMarker(on) { marker.classList.toggle('nudge', !!on); },
     /** Open a panel (an element with .nilo-card inside) as a modal over the game; returns a close function. */
     panel(el) {

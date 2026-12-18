@@ -1,55 +1,25 @@
-"""Builds the Cloud Valley character cards: public/nilo/<name>.webp (sticker with a white paper border) + public/nilo/cards.json
-(outline polygon for the extruded card, size, facing). Sources in tools/nilo/src are cut-outs of the Talepine book art
-(public/stickers/cloud and the Nilo film cut-outs). Run from the repo root:  python3 tools/nilo/build_cards.py"""
-import json, os
+"""Builds a book's character cards: public/books/<book>/<name>.webp (sticker with a white paper border) and
+public/books/<book>/cards.json (outline polygon for the extruded card, size, facing).
+
+  python3 tools/books/build_cards.py <book>        (from the repo root)
+
+The list of cards is tools/books/<book>/cards.spec.json:
+  "<card name>": { "src": file in tools/books/<book>/src (a cut-out with a clear background), or "atlas:<sprite>"
+                          for a piece of the engine's art atlas,
+                   "height": card height in world units (the hero is about 0.8),
+                   "facing": which way the art looks: "right" | "left" | "front" (front never flips),
+                   "bordered": true when the art already has its white sticker border }
+Also writes cover.webp (the first card) for the shelf and the loading page."""
+import json, os, sys, shutil
 import numpy as np
 import cv2
 from PIL import Image
 
-SRC = 'tools/nilo/src'
-OUT = 'public/nilo'
+BOOK = sys.argv[1] if len(sys.argv) > 1 else sys.exit(__doc__)
+SRC = f'tools/books/{BOOK}/src'
+OUT = f'public/books/{BOOK}'
 os.makedirs(OUT, exist_ok=True)
-
-# name: (source file, card height in world units, facing of the art, already has a sticker border?)
-CARDS = {
-    'nilo_idle':   ('st_pip.png', 0.8, 'right', False),
-    'nilo_run':    ('g_run.png', 0.8, 'right', False),
-    'nilo_blow':   ('nilo_blow.png', 0.76, 'right', False),
-    'nilo_sigh':   ('g_sigh.png', 0.78, 'right', False),
-    'nilo_puff':   ('nilo_puff.png', 0.8, 'left', False),
-    'nilo_oops':   ('nilo_oops.png', 0.8, 'front', False),
-    'nilo_hold':   ('nilo_hold.png', 0.76, 'front', False),
-    'nilo_happy':  ('nilo_happy.png', 0.82, 'right', False),
-    'nilo_shy':    ('nilo_shy.png', 0.78, 'front', False),
-    'nilo_sit':    ('g_sit.png', 0.72, 'right', False),
-    'nilo_fly':    ('g_fly.png', 0.7, 'right', False),
-    'nilo_cloud':  ('nilo_on_cloud.png', 0.9, 'right', False),
-    'cloud_smile': ('st_cloud.png', 0.52, 'front', True),
-    'cloud_sad':   ('cloud_sad.png', 0.5, 'front', False),
-    'cloud_ask':   ('cloud_ask.png', 0.5, 'front', False),
-    'cloud_happy': ('cloud_happy.png', 0.52, 'front', False),
-    'cloud_scared':('cloud_scared.png', 0.5, 'front', False),
-    'cloud_gasp':  ('cloud_gasp.png', 0.52, 'front', False),
-    'cloud_tumble':('cloud_tumble.png', 0.5, 'front', False),
-    'family':      ('st_family.png', 1.05, 'front', True),
-    'baker_wave':  ('baker_wave.png', 0.6, 'front', False),
-    'baker_laugh': ('baker_laugh.png', 0.6, 'front', False),
-    'windmill':    ('tower.png', 1.7, 'front', False),
-    'windmill_wave': ('tower_wave.png', 1.7, 'front', False),
-    'windmill_laugh': ('tower_laugh.png', 1.7, 'front', False),
-    'sails':       ('sails.png', 1.3, 'front', False),
-    'hat':         ('hat.png', 0.2, 'front', False),
-    'dandelion':   ('st_dandelion.png', 0.56, 'front', True),
-    'ladybug':     ('st_ladybug.png', 0.13, 'right', True),
-    # the purple ridge and the valley's green rim, cut from the (recoloured) art atlas
-    'ridge_a':     ('atlas:mountains_rocks_0', 2.4, 'front', True),
-    'ridge_b':     ('atlas:mountains_rocks_1', 2.1, 'front', True),
-    'tree_a':      ('atlas:trees_a_1', 1.5, 'front', True),
-    'tree_b':      ('atlas:trees_a_4', 1.35, 'front', True),
-    'hill_a':      ('atlas:hills_0', 1.0, 'front', True),
-    'hill_b':      ('atlas:hills_2', 0.9, 'front', True),
-    'bush_a':      ('atlas:bushes_1', 0.4, 'front', True),
-}
+CARDS = {k: (v['src'], v['height'], v['facing'], v.get('bordered', False)) for k, v in json.load(open(f'tools/books/{BOOK}/cards.spec.json')).items()}
 ATLAS = None
 def atlas_sprite(name):
     global ATLAS
@@ -120,3 +90,5 @@ for name, (src, height, facing, bordered) in CARDS.items():
     print(name, w, h, len(outline))
 
 json.dump(meta, open(os.path.join(OUT, 'cards.json'), 'w'), separators=(',', ':'))
+shutil.copyfile(os.path.join(OUT, next(iter(CARDS)) + '.webp'), os.path.join(OUT, 'cover.webp'))
+print(f'{len(CARDS)} cards -> {OUT}')

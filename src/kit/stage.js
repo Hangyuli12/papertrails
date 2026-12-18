@@ -1,12 +1,13 @@
-// Cloud Valley composition root: the cast (Nilo, Little Cloud, the baker's windmill ...) on top of the pop-up book,
-// the overlay UI, the Puff mechanic and the story. main.js calls createValley() once after the engine is built and
-// valley.update(dt) every tick (after the game layer).
+// The stage: the open book's cast (a hero who rides the engine's traveller, an optional buddy who floats along)
+// on top of the pop-up book, the overlay UI, the action button and the story. main.js calls createStage() once
+// after the engine is built and stage.update(dt) every tick (after the game layer). Everything that belongs to
+// one story (who the cast is, what the action does, the props, the chapters) comes from the book's manifest.
 import * as THREE from 'three';
 import { loadCards, createActor } from './cards.js';
-import { createProps } from './props.js';
 import { createUI } from './ui.js';
 import { initSfx, setSfxMuted, setSfxVolume, sfx, audioCtx, holdSound } from './sfx.js';
-import { runStory } from './story.js';
+import { runStory } from './runner.js';
+import { loadBook } from './book.js';
 import { voice } from './voice.js';
 import { score } from './score.js';
 import { settings, setSetting, onSetting } from './settings.js';
@@ -15,79 +16,70 @@ import { createStickers } from './stickers.js';
 import { QUALITY } from '../core/config.js';
 import { state } from '../core/state.js';
 
-const NILO_POSES = ['nilo_idle', 'nilo_run', 'nilo_blow', 'nilo_sigh', 'nilo_puff', 'nilo_oops', 'nilo_hold', 'nilo_happy', 'nilo_shy', 'nilo_sit', 'nilo_fly', 'nilo_cloud'];
-const CLOUD_POSES = ['cloud_smile', 'cloud_sad', 'cloud_ask', 'cloud_happy', 'cloud_scared', 'cloud_gasp', 'cloud_tumble'];
-const HOLD_BIG = 0.38; // seconds held before a puff counts as a big one
+const HOLD_BIG = 0.38; // seconds held before an action counts as a big one
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-export async function createValley({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, music, views }) {
+export async function createStage({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, music, views }) {
+  const book = await loadBook();
   const cards = await loadCards(renderer);
+  voice.setLines(book.lines);
+  score.setLoops(book.music);
   const ui = createUI();
+  const HERO = book.hero; // { id, poses, idle, run }
+  const BUDDY = book.buddy; // { id, poses, start } or null
+  const ACT = book.action; // { poses: { act, soft, charge, hold }, perform(stage, ev) }
 
-  // The paper traveller keeps doing the walking (collision, click-to-walk, camera); Nilo's card rides on it.
+  // The paper traveller keeps doing the walking (collision, click-to-walk, camera); the hero's card rides on it.
   for (const c of traveller.group.children) c.visible = false;
 
-  const nilo = createActor(cards, NILO_POSES, { name: 'nilo' }).pose('nilo_idle');
-  scene.add(nilo.group);
-  const cloud = createActor(cards, CLOUD_POSES, { name: 'little-cloud' }).pose('cloud_sad');
-  scene.add(cloud.group);
-  cloud.group.visible = false;
-  const props = createProps({ scene, cards, world, wfc, traveller });
+  const hero = createActor(cards, HERO.poses, { name: 'hero' }).pose(HERO.idle);
+  scene.add(hero.group);
+  // a book without a buddy gets a hidden stand-in, so the stage has one code path
+  const buddy = createActor(cards, BUDDY ? BUDDY.poses : [HERO.idle], { name: 'buddy' }).pose(BUDDY ? BUDDY.start : HERO.idle);
+  scene.add(buddy.group);
+  buddy.group.visible = false;
+  const props = book.createProps({ scene, cards, world, wfc, traveller });
 
   // no walking while someone is talking or a little scene plays
   const engineModal = game.modal;
-  game.modal = () => engineModal() || valley.busy;
+  game.modal = () => engineModal() || stage.busy;
 
   const camRight = new THREE.Vector3();
   const _p = new THREE.Vector3();
   const _proj = new THREE.Vector3();
   let clock = 0;
   let stride = 0;
-  const cloudPos = new THREE.Vector3();
+  const buddyPos = new THREE.Vector3();
   const timers = []; // { at, resolve } on the game clock
   const watches = []; // { test, resolve }
   const tweens = []; // { t, dur, fn, resolve }
 
-  // ---- the Puff ------------------------------------------------------------------------------------------------
-  const puffState = { down: false, held: 0, shaking: false };
-  let puffListeners = [];
-  ui.puff.on(() => {
-    if (!valley.puffEnabled) return;
+  // ---- the action button (tap = a small one, press and hold = a big one) ------------------------------------------------------------------------------------------------
+  const press = { down: false, held: 0, shaking: false };
+  let listeners = [];
+  ui.action.on(() => {
+    if (!stage.actionEnabled) return;
     initSfx();
-    puffState.down = true; puffState.held = 0; puffState.inhaled = false;
+    press.down = true; press.held = 0; press.inhaled = false;
   }, () => {
-    if (!puffState.down) return;
-    puffState.down = false;
-    ui.puff.ring(0);
-    if (valley.puffMode === 'hold') { for (const l of puffListeners) l({ kind: 'release', held: puffState.held }); valley.niloPose = null; return; }
-    const big = puffState.held >= HOLD_BIG;
-    const strength = big ? Math.min(1, 0.55 + puffState.held * 0.35) : 0.2;
-    doPuff(strength, valley.puffMode === 'sigh');
+    if (!press.down) return;
+    press.down = false;
+    ui.action.ring(0);
+    if (stage.actionMode === 'hold') { for (const l of listeners) l({ kind: 'release', held: press.held }); stage.heroPose = null; return; }
+    const big = press.held >= HOLD_BIG;
+    const strength = big ? Math.min(1, 0.55 + press.held * 0.35) : 0.2;
+    doAction(strength, stage.actionMode === 'soft');
   });
 
-  function doPuff(strength, sigh = false) {
-    const dir = nilo.looking;
+  function doAction(strength, soft = false) {
+    const dir = hero.looking;
     camRight.setFromMatrixColumn(follow.camera.matrixWorld, 0);
-    const mouth = nilo.group.position.clone().add(new THREE.Vector3(0, nilo.height * 0.55 + valley.niloLift, 0)).addScaledVector(camRight, dir * 0.3);
-    props.puff(mouth, dir, strength, camRight);
-    if (sigh) sfx.sigh(); else if (strength > 0.6) { sfx.whoosh(); ui.whoosh(); } else sfx.little();
-    valley.posePulse(sigh ? 'nilo_sigh' : 'nilo_blow', sigh ? 1.6 : 0.6 + strength * 0.6);
-    const ev = { kind: 'puff', strength, big: strength > 0.6, sigh, dir, from: mouth, camRight: camRight.clone() };
-    for (const l of puffListeners) l(ev);
-    reactToPuff(ev);
-  }
-
-  /** Free play: whatever is in front of Nilo answers a puff. */
-  function reactToPuff(ev) {
-    if (!valley.free) return;
-    const p = traveller.position;
-    // the windmill
-    if (Math.hypot(p.x - props.at.windmill.x, p.z - props.at.windmill.z) < 4) props.spinSails(ev.strength);
-    for (const d of props.dandelions) {
-      if (Math.hypot(p.x - d.pos.x, p.z - d.pos.z) > 1.8) continue;
-      d.wobble = 0.4 + ev.strength;
-      props.releaseSeeds(d.pos.clone().add(new THREE.Vector3(0, 0.3, 0)), ev.big ? 12 : 1, ev.camRight.clone().multiplyScalar(ev.dir * (0.4 + ev.strength)));
-    }
+    const from = hero.group.position.clone().add(new THREE.Vector3(0, hero.height * 0.55 + stage.heroLift, 0)).addScaledVector(camRight, dir * 0.3);
+    const ev = { kind: 'act', strength, big: strength > 0.6, soft, dir, from, camRight: camRight.clone() };
+    ACT.perform(stage, ev); // the book's own effect: sound, particles, lettering
+    stage.posePulse(soft ? ACT.poses.soft : ACT.poses.act, soft ? 1.6 : 0.6 + strength * 0.6);
+    for (const l of listeners) l(ev);
+    if (stage.free && book.onFreeAction) book.onFreeAction(stage, ev); // free play: whatever is near answers
   }
 
   // Unless the player asked for Beautiful: a frame rate that cannot hold 60 wavers between 60 and 30, which reads
@@ -121,20 +113,20 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   let nightGlow = 0.04;
   const _cam = new THREE.Vector3();
 
-  const valley = {
-    cards, nilo, cloud, props, ui, sfx,
-    /** Pose override for Nilo (story beats). null = automatic idle / run. */
-    niloPose: null,
-    niloLift: 0, // height above the ground (flying)
-    cloudMode: 'hidden', // hidden | follow | free (story drives cloud.group directly)
+  const stage = {
+    book, cards, hero, buddy, props, ui, sfx,
+    /** Pose override for the hero (story beats). null = automatic idle / run. */
+    heroPose: null,
+    heroLift: 0, // height above the ground (flying)
+    buddyMode: 'hidden', // hidden | follow | free (story drives buddy.group directly)
     busy: false,
     free: false, // free play after the story
-    puffEnabled: false,
-    puffMode: 'normal', // normal | sigh | hold
+    actionEnabled: false,
+    actionMode: 'normal', // normal | soft | hold
     get time() { return clock; },
     get position() { return traveller.position; },
-    doPuff,
-    onPuff(fn) { puffListeners.push(fn); return () => { puffListeners = puffListeners.filter((f) => f !== fn); }; },
+    doAction,
+    onAction(fn) { listeners.push(fn); return () => { listeners = listeners.filter((f) => f !== fn); }; },
     /** Show a pose for `sec` seconds, then back to whatever it was. */
     posePulse(p, sec) { pulsePose = p; pulseUntil = clock + sec; },
     wait(sec) { return new Promise((resolve) => timers.push({ at: clock + sec, resolve })); },
@@ -145,86 +137,89 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
     target: null,
     teleport(x, z) { traveller.teleport(x, z); controls.clearTarget(); follow.snap(traveller); },
     stopWalking() { controls.clearTarget(); },
-    cloudSnap() { const p = traveller.position; cloudPos.set(p.x + 0.55, p.y + 0.72, p.z - 0.15); },
-    get cloudPos() { return cloudPos; },
+    buddySnap() { const p = traveller.position; buddyPos.set(p.x + 0.55, p.y + 0.72, p.z - 0.15); },
+    get buddyPos() { return buddyPos; },
     daynight, music, views, follow, voice, settings, touch: TOUCH,
     soundOn: true,
     paused: false,
-    holdNeed: 2.5, // seconds the Puff must be held in 'hold' mode
-    focus: null, // a world point to keep in frame next to Nilo while they talk
+    holdNeed: 2.5, // seconds the button must be held in 'hold' mode
+    focus: null, // a world point to keep in frame next to the hero while they talk
     stickers: null,
     /** Story hooks for the menu (chapter jumps, title page); set by story.js. */
     hooks: { onChapter: null, onTitle: null },
+    /** The book's own per-tick work (set by a story when it needs one). */
+    tick: null,
     update(dt) {
       clock += dt;
       watchFrameRate();
       const cam = follow.camera;
       const p = traveller.position;
-      nilo.group.position.set(p.x, p.y + valley.niloLift, p.z);
+      hero.group.position.set(p.x, p.y + stage.heroLift, p.z);
 
       // look where he walks, in screen space
       camRight.setFromMatrixColumn(cam.matrixWorld, 0);
       const mx = traveller.moveDir.x; const mz = traveller.moveDir.z;
-      const speed = valley.busy ? 0 : traveller.speed || 0;
+      const speed = stage.busy ? 0 : traveller.speed || 0;
       const side = mx * camRight.x + mz * camRight.z;
-      if (speed > 0.15 && Math.abs(side) > 0.2) nilo.look(side);
+      if (speed > 0.15 && Math.abs(side) > 0.2) hero.look(side);
 
-      // holding the Puff: cheeks fill up and he trembles
-      if (puffState.down) {
-        puffState.held += dt;
-        if (valley.puffMode === 'hold') {
-          valley.niloPose = 'nilo_hold';
-          ui.puff.ring(puffState.held / valley.holdNeed);
-          for (const l of puffListeners) l({ kind: 'holding', held: puffState.held });
-        } else if (puffState.held > HOLD_BIG * 0.8 && valley.puffMode === 'normal') {
-          if (!puffState.inhaled) { puffState.inhaled = true; sfx.inhale(); }
-          ui.puff.ring((puffState.held - HOLD_BIG) / 1.2);
+      // holding the button: the hero charges up and trembles
+      if (press.down) {
+        press.held += dt;
+        if (stage.actionMode === 'hold') {
+          stage.heroPose = ACT.poses.hold;
+          ui.action.ring(press.held / stage.holdNeed);
+          for (const l of listeners) l({ kind: 'holding', held: press.held });
+        } else if (press.held > HOLD_BIG * 0.8 && stage.actionMode === 'normal') {
+          if (!press.inhaled) { press.inhaled = true; if (ACT.charge) ACT.charge(stage); }
+          ui.action.ring((press.held - HOLD_BIG) / 1.2);
         }
       }
-      const cheeks = puffState.down && valley.puffMode === 'normal' && puffState.held > HOLD_BIG * 0.8;
+      const cheeks = press.down && stage.actionMode === 'normal' && press.held > HOLD_BIG * 0.8;
 
       // pose + paper walk: little hops on each step, a lean into the run
       const running = speed > 0.25;
-      let pose = valley.niloPose || (running ? 'nilo_run' : 'nilo_idle');
-      if (cheeks) pose = 'nilo_puff';
+      let pose = stage.heroPose || (running ? HERO.run : HERO.idle);
+      if (cheeks) pose = ACT.poses.charge;
       else if (clock < pulseUntil && pulsePose) pose = pulsePose;
-      nilo.pose(pose);
+      hero.pose(pose);
       if (running) stride += dt * (6 + speed * 3.5); else stride = 0;
       const hop = running ? Math.abs(Math.sin(stride)) * 0.05 : 0;
       const breathe = running ? 1 : 1 + Math.sin(clock * 2.2) * 0.012;
-      const shake = cheeks ? Math.sin(clock * 70) * 0.012 * Math.min(1, puffState.held) : 0;
-      nilo.bob.position.set(shake, hop + (valley.niloLift > 0.01 ? Math.sin(clock * 2.6) * 0.05 : 0), 0);
-      const swell = cheeks ? 1 + Math.min(0.12, puffState.held * 0.06) : 1;
-      nilo.bob.scale.set((2 - breathe) * swell, breathe * swell, 1);
-      nilo.bob.rotation.z = running ? -0.08 * nilo.looking + Math.sin(stride) * 0.04 : 0;
-      nilo.update(dt, cam);
+      const shake = cheeks ? Math.sin(clock * 70) * 0.012 * Math.min(1, press.held) : 0;
+      hero.bob.position.set(shake, hop + (stage.heroLift > 0.01 ? Math.sin(clock * 2.6) * 0.05 : 0), 0);
+      const swell = cheeks ? 1 + Math.min(0.12, press.held * 0.06) : 1;
+      hero.bob.scale.set((2 - breathe) * swell, breathe * swell, 1);
+      hero.bob.rotation.z = running ? -0.08 * hero.looking + Math.sin(stride) * 0.04 : 0;
+      hero.update(dt, cam);
 
-      // Little Cloud floats beside and a little behind him, bobbing
-      cloud.group.visible = valley.cloudMode !== 'hidden';
-      if (valley.cloudMode === 'follow') {
-        _p.set(p.x - camRight.x * 0.6 * nilo.looking, p.y + 0.72 + valley.niloLift, p.z - camRight.z * 0.6 * nilo.looking - 0.15);
-        cloudPos.lerp(_p, 1 - Math.exp(-dt * 2.2));
-        cloud.look(nilo.looking);
+      // the buddy floats beside and a little behind the hero, bobbing
+      buddy.group.visible = stage.buddyMode !== 'hidden';
+      if (stage.buddyMode === 'follow') {
+        _p.set(p.x - camRight.x * 0.6 * hero.looking, p.y + 0.72 + stage.heroLift, p.z - camRight.z * 0.6 * hero.looking - 0.15);
+        buddyPos.lerp(_p, 1 - Math.exp(-dt * 2.2));
+        buddy.look(hero.looking);
       }
-      if (valley.cloudMode !== 'free') cloud.group.position.copy(cloudPos);
-      cloud.bob.position.y = Math.sin(clock * 1.7) * 0.04;
-      if (valley.cloudMode !== 'free') cloud.bob.rotation.z = Math.sin(clock * 1.1) * 0.05;
-      cloud.update(dt, cam);
+      if (stage.buddyMode !== 'free') buddy.group.position.copy(buddyPos);
+      buddy.bob.position.y = Math.sin(clock * 1.7) * 0.04;
+      if (stage.buddyMode !== 'free') buddy.bob.rotation.z = Math.sin(clock * 1.1) * 0.05;
+      buddy.update(dt, cam);
 
       props.update(dt, cam);
+      if (stage.tick) stage.tick(dt);
       stickers.update(dt, cam);
-      if (audioCtx()) score.play(daynight.night ? 'night' : 'day');
+      if (audioCtx()) score.play(daynight.night && book.music.night ? 'night' : 'day');
 
-      // dialogue framing: slide the look target toward whoever Nilo is talking to, so both are in the picture
-      if (valley.focus) {
-        const dx = valley.focus.x - p.x; const dz = valley.focus.z - p.z;
+      // dialogue framing: slide the look target toward whoever the hero is talking to, so both are in the picture
+      if (stage.focus) {
+        const dx = stage.focus.x - p.x; const dz = stage.focus.z - p.z;
         const rl = Math.hypot(camRight.x, camRight.z) || 1; const rx = camRight.x / rl; const rz = camRight.z / rl;
         const r = dx * rx + dz * rz; const u = -(dx * -rz + dz * rx); // ground "up the screen" = right turned 90 degrees
         views.frame(Math.max(-2.4, Math.min(2.4, r * 0.5)), Math.max(-1, Math.min(1.6, u * 0.4)));
       } else views.frame(0, 0);
 
       // a little nudge when nobody has moved for a while during a walk: the star ripples, a tip, the hand
-      const walking = !valley.busy && valley.target && !ui.talking;
+      const walking = !stage.busy && stage.target && !ui.talking;
       if (walking && (traveller.speed || 0) < 0.1) idleT += dt; else idleT = 0;
       const nudge = idleT > 10;
       if (nudge !== nudging) {
@@ -249,8 +244,8 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
       }
 
       // the goal marker: over its target, clamped to the screen edge when off screen
-      if (valley.target && !valley.busy) {
-        _proj.copy(valley.target).project(cam);
+      if (stage.target && !stage.busy) {
+        _proj.copy(stage.target).project(cam);
         const w = window.innerWidth; const h = window.innerHeight;
         let x = (_proj.x * 0.5 + 0.5) * w; let y = (-_proj.y * 0.5 + 0.5) * h;
         if (_proj.z > 1) { x = w - x; y = h - 40; }
@@ -260,19 +255,19 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
       } else ui.marker(0, 0, false);
     },
   };
-  valley.cloudSnap();
+  stage.buddySnap();
 
-  const stickers = createStickers({ scene, cards, props, valley, ui, sfx });
-  valley.stickers = stickers;
+  const stickers = createStickers({ scene, cards, props, stage, ui, sfx });
+  stage.stickers = stickers;
 
   // ---- sound levels (settings) and the 🔊 button (mutes everything) ------------------------------------------------
   function applySound() {
-    const on = valley.soundOn;
+    const on = stage.soundOn;
     setSfxMuted(!on);
     setSfxVolume(settings.sfx);
     voice.setVolume(on ? settings.voice : 0);
     score.setVolume(on ? settings.music : 0);
-    if (music.on) music.toggle(); // the engine's felt piano gives way to the Cloud Valley score (score.js)
+    if (music.on) music.toggle(); // the engine's felt piano gives way to the book's own score (score.js)
   }
   applySound();
   onSetting((k) => { if (k === 'music' || k === 'sfx' || k === 'voice') applySound(); });
@@ -288,7 +283,7 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   const canvas = renderer.domElement;
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    if (valley.paused) return;
+    if (stage.paused) return;
     zoomTo(views.zoom * Math.pow(1.0015, e.deltaY * (e.deltaMode === 1 ? 30 : 1)));
   }, { passive: false });
   const fingers = new Map();
@@ -324,21 +319,22 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   let closeMenu = null;
   function menu() {
     if (closeMenu) { const c = closeMenu; closeMenu = null; c(); resume(); return; }
-    valley.paused = true;
+    stage.paused = true;
     holdSound(true);
     closeMenu = openMenu(ui, {
       onClose: () => { closeMenu = null; resume(); },
-      onChapter: (n) => { closeMenu = null; resume(); valley.hooks.onChapter && valley.hooks.onChapter(n); },
-      onTitle: () => { closeMenu = null; resume(); valley.hooks.onTitle && valley.hooks.onTitle(); },
+      onChapter: (n) => { closeMenu = null; resume(); stage.hooks.onChapter && stage.hooks.onChapter(n); },
+      onTitle: () => { closeMenu = null; resume(); stage.hooks.onTitle && stage.hooks.onTitle(); },
+      onShelf: () => { location.href = location.pathname; },
     });
   }
   function resume() {
-    valley.paused = false;
+    stage.paused = false;
     holdSound(false);
   }
-  valley.menu = menu;
+  stage.menu = menu;
   ui.onHud({
-    onSound() { valley.soundOn = !valley.soundOn; applySound(); return valley.soundOn; },
+    onSound() { stage.soundOn = !stage.soundOn; applySound(); return stage.soundOn; },
     onSun() { daynight.toggle(); return daynight.night; },
     onMenu: menu,
     onZoom: (dir) => zoomTo(views.zoom * (dir < 0 ? 1 / ZSTEP : ZSTEP)),
@@ -346,13 +342,13 @@ export async function createValley({ scene, renderer, traveller, follow, world, 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Escape' && !document.querySelector('.nilo-page')) menu();
-    else if (valley.paused) return;
-    else if (e.code === 'KeyM') ui.soundIcon((valley.soundOn = !valley.soundOn, applySound(), valley.soundOn));
+    else if (stage.paused) return;
+    else if (e.code === 'KeyM') ui.soundIcon((stage.soundOn = !stage.soundOn, applySound(), stage.soundOn));
     else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomTo(views.zoom / ZSTEP);
     else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomTo(views.zoom * ZSTEP);
   });
 
-  // the story runs on its own; it only talks to the valley API above
-  valley.story = runStory(valley).catch((err) => console.error('[nilo] story', err));
-  return valley;
+  // the story runs on its own; it only talks to the stage API above
+  stage.story = runStory(stage).catch((err) => console.error('[kit] story', err));
+  return stage;
 }

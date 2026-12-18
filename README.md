@@ -21,26 +21,30 @@ music / sounds / voices volume, show the words, turn the page by itself, picture
 N = day / night (free play), V = camera view, M = sound on / off. Progress, settings and the cloud stickers found are
 kept in localStorage.
 
-Voices: `public/nilo/voice/*.mp3` (Qwen3-TTS takes from the Cloud Valley film plus three made for the game, source
-files in `tools/nilo/voice-in/`); `src/nilo/voice.js` finds a take by the line's text. Music: two loops made by
-`tools/nilo/make_music.py` (numpy + scipy + ffmpeg) into `public/nilo/music/`.
+Voices: `public/books/cloud/voice/*.mp3` (Qwen3-TTS takes from the Cloud Valley film plus three made for the game,
+source files in `tools/books/cloud/voice-in/`); the story finds a take by the line's text (`src/books/cloud/lines.js`).
+Music: two loops made by `tools/books/cloud/make_music.py` (numpy + scipy + ffmpeg).
 
-URL options: `?chapter=1..5` start at a chapter, `?autotalk=1` dialogue turns by itself, `?quality=low|med|high`,
-`?autoplay=1` skips the title page, `?debug=1` exposes `window.__pt` for scripted stepping.
+URL options: `?book=<id>` picks the story, `?chapter=1..5` start at a chapter, `?autotalk=1` dialogue turns by
+itself, `?quality=low|med|high`, `?autoplay=1` skips the title page, `?debug=1` exposes `window.__pt` for scripted
+stepping, `?stats=1` shows the frame rate and a test that times the picture part by part.
 
-## What the Cloud Valley mode changes
+## How it is put together
+
+The engine is shared, the stories sit on top of it, and a story is data plus a short script.
+**To add a story, read [`src/books/README.md`](src/books/README.md).**
 
 | Where | What |
 | --- | --- |
-| `src/nilo/setup.js` | First import of `main.js`: one spring biome everywhere, a pastoral tile mix, the felt-book light grade, a sunset grade, camera framing |
-| `src/nilo/cards.js` | Thick die-cut character cards (book art extruded to card thickness) and the paper "actor" (pose swap, turn-round flip) |
-| `src/nilo/props.js` | Valley bounds, the purple ridge and green rim, the baker's windmill, dandelions, ladybug, hat, wind swirls, seeds |
-| `src/nilo/valley.js` | Composition root: Nilo rides the engine's traveller, Little Cloud follows, the Puff mechanic, goal marker |
-| `src/nilo/story.js` | The five chapters (windmill, Little Cloud, dandelions, sunset, the hat) and free play |
-| `src/nilo/ui.js`, `sfx.js` | Overlay UI (title, dialogue, goal, Puff button, end page) and synthesized sound effects |
-| `tools/nilo/` | `build_cards.py` (cards from the book art in `tools/nilo/src`), `recolor_atlas.py` (autumn atlas to spring greens) |
+| `src/kit/` | Everything the stories share: `boot.js` (first import of `main.js`: the open book re-tunes the engine, picture quality), `stage.js` (the hero rides the engine's traveller, the buddy follows, the action button, zoom, menu, frame-rate pacing), `runner.js` (title page, chapters, saving, end page, free play, and the story toolbox), `cards.js` (thick die-cut cards and the paper actor), `scenery.js` (open spots, bounds, pop-up cards), `ui.js`, `menu.js`, `settings.js`, `voice.js`, `score.js`, `sfx.js`, `stickers.js`, `shelf.js` (pick a story), `stats.js` |
+| `src/books/index.js` | The shelf: the list of stories |
+| `src/books/cloud/` | Nilo and the Lost Cloud: `world.js` (one spring biome, a pastoral tile mix, the felt-book light, a sunset grade, camera framing), `index.js` (cast, the Puff, stickers), `lines.js`, `props.js` (the ridge and rim, the baker's windmill, dandelions, ladybug, hat, wind swirls, seeds), `story.js` (five chapters and free play) |
+| `public/books/cloud/` | Cover, cards, voices, music |
+| `tools/books/` | `build.sh <book>` (cards + voices in one go), `build_cards.py`, `build_voice.py`, `slim_assets.py`, `recolor_atlas.py` (autumn atlas to spring greens); `cloud/` holds that book's cut-outs, card list, recorded takes and `make_music.py` |
+| `tests/play-story.mjs` | A robot plays a whole story to "The End" |
 
 Engine edits are small: `src/core/biomes.js` (force one biome), `src/render/biomegrade.js` (optional sunset blend),
-`src/camera/views.js` (views may set `targetHeight`), `src/main.js` (wiring).
+`src/camera/views.js` (views may set `targetHeight`, zoom, framing), `src/core/loop.js` (stride), `src/assets/loader.js`
+(lighter files), `src/main.js` (wiring).
 
 Story text: *Nilo and the Lost Cloud* © Talepine. Character art from the Talepine book.

@@ -4,8 +4,8 @@
 //  * small paper effects: wind swirls (a puff) and drifting dandelion seeds.
 // Landmarks snap to the nearest open meadow cell of the generated page, so the layout survives engine changes.
 import * as THREE from 'three';
-import { TILE_SIZE } from '../core/config.js';
-import { createActor } from './cards.js';
+import { createActor } from '../../kit/cards.js';
+import { createScenery } from '../../kit/scenery.js';
 
 /** Playable area (world units). North (-Z) ends at the purple ridge. */
 export const BOUNDS = { x0: -12.5, x1: 12.5, z0: -14.2, z1: 9.5 };
@@ -22,70 +22,18 @@ const SPOTS = {
   hatTree: [4.5, -12.5],
   home: [-0.5, 2.5], // where the story starts
 };
-const OPEN = new Set(['meadow', 'meadow_flowers']);
 
 export function createProps({ scene, cards, world, wfc, traveller }) {
-  // ---- open spots --------------------------------------------------------------------------------------------
-  const taken = [];
-  function openSpot([x, z], min = 2) {
-    const cx0 = Math.round(x / TILE_SIZE); const cz0 = Math.round(z / TILE_SIZE);
-    for (let r = 0; r < 8; r++) {
-      let best = null; let bd = 1e9;
-      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        const cx = cx0 + dx; const cz = cz0 + dz;
-        const cell = wfc.get(cx, cz);
-        if (!OPEN.has(cell.tileId)) continue;
-        if (taken.some(([tx, tz]) => Math.abs(tx - cx) < min && Math.abs(tz - cz) < min)) continue;
-        const d = (cx * TILE_SIZE - x) ** 2 + (cz * TILE_SIZE - z) ** 2;
-        if (d < bd) { bd = d; best = [cx, cz]; }
-      }
-      if (best) { taken.push(best); return new THREE.Vector3(best[0] * TILE_SIZE, 0, best[1] * TILE_SIZE); }
-    }
-    return new THREE.Vector3(x, 0, z);
-  }
+  const scenery = createScenery({ scene, cards, world, wfc, traveller, bounds: BOUNDS });
+  const { openSpot, popup, stand } = scenery;
   const at = {};
   for (const k of ['windmill', 'hill', 'hatTree', 'dandelion1', 'dandelion2', 'dandelion3', 'home', 'meet']) at[k] = openSpot(SPOTS[k], k === 'meet' ? 1 : 2);
   // small offsets inside the cells (towards the camera / path side)
   at.windmill.z -= 0.2;
   at.meet.x += 0.3;
+  scenery.block(at.windmill.x, at.windmill.z, 0.62);
+  scenery.block(at.hatTree.x, at.hatTree.z, 0.28);
 
-  // ---- collision: an invisible fence round the valley + a few solid props ------------------------------------
-  const blockers = [{ x: at.windmill.x, z: at.windmill.z, r: 0.62 }, { x: at.hatTree.x, z: at.hatTree.z, r: 0.28 }];
-  const baseClearance = world.clearance;
-  function clearance(x, z) {
-    let c = baseClearance(x, z);
-    const edge = Math.min(x - BOUNDS.x0, BOUNDS.x1 - x, z - BOUNDS.z0, BOUNDS.z1 - z);
-    if (edge < c) c = edge;
-    for (const b of blockers) {
-      const d = Math.hypot(x - b.x, z - b.z) - b.r;
-      if (d < c) c = d;
-    }
-    return c;
-  }
-  world.clearance = clearance;
-  world.isWalkable = (x, z) => clearance(x, z) > 0;
-
-  // ---- pop-up scenery: everything on the valley rim rises like the tiles do ---------------------------------
-  const pops = [];
-  function popup(obj, { radius = 11, delay = 0 } = {}) {
-    obj.userData.pop = { u: 0, v: 0, radius, delay, t: 0 };
-    pops.push(obj);
-    return obj;
-  }
-  const rim = new THREE.Group();
-  rim.name = 'valley-rim';
-  scene.add(rim);
-  function stand(name, x, z, { scale = 1, rotY = 0, radius } = {}) {
-    const holder = new THREE.Group(); // hinge at the base
-    const m = cards.mesh(name);
-    m.scale.setScalar(scale);
-    holder.add(m);
-    holder.position.set(x, 0, z);
-    holder.rotation.y = rotY;
-    rim.add(holder);
-    return popup(holder, { radius });
-  }
   // the purple ridge: two rows of overlapping peaks along the north edge
   // Overlapping peaks must never share a plane (they z-fought and flickered), so each card sits at its own depth.
   for (let i = 0, x = -19; x <= 19; i++, x += 4.6) stand(i % 2 ? 'ridge_b' : 'ridge_a', x, RIDGE_Z - 1.2 - (i % 3) * 0.22, { scale: 1.25, radius: 16 });
@@ -209,20 +157,7 @@ export function createProps({ scene, cards, world, wfc, traveller }) {
       clock += dt;
       camera.getWorldPosition(_cam);
       camera.getWorldQuaternion(_q);
-      const p = traveller.position;
-      // pop-ups
-      for (const o of pops) {
-        const s = o.userData.pop;
-        const d = Math.hypot(o.position.x - p.x, o.position.z - p.z);
-        const want = d < s.radius ? 1 : 0;
-        if (want && s.u === 0 && s.t < s.delay) { s.t += dt; continue; }
-        // a damped spring with a small overshoot, like the tiles
-        const a = (want - s.u) * 60 - s.v * 9;
-        s.v += a * dt; s.u += s.v * dt;
-        if (want === 0 && s.u < 0.001) { s.u = 0; s.v = 0; s.t = 0; }
-        o.rotation.x = -(1 - s.u) * Math.PI * 0.5;
-        o.visible = s.u > 0.002;
-      }
+      scenery.update(dt);
       // sails
       sailBoost = Math.max(0, sailBoost - dt * 0.12);
       sailSpeed = 0.25 + sailBoost * 9;

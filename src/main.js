@@ -1,6 +1,6 @@
 // Pop-up Atlas composition root.
 // URL params: ?seed=N  ?quality=low|med|high  ?mute=1  ?hint=0  ?night=1  ?life=0  ?animals=0
-import './nilo/setup.js'; // Cloud Valley mode: must stay the first import (re-tunes CONFIG before modules bake it)
+import './kit/boot.js'; // Story mode: must stay the first import (the open book re-tunes CONFIG before modules bake it)
 import * as THREE from 'three';
 import { CONFIG, QUALITY, TILE_SIZE } from './core/config.js';
 import { bus } from './core/events.js';
@@ -23,8 +23,10 @@ import { createLife } from './life/life.js';
 import { createAnimals } from './life/animals.js';
 import { createGame } from './game/index.js';
 import { createViews } from './camera/views.js';
-import { createStats } from './nilo/stats.js';
-import { createValley } from './nilo/valley.js';
+import { createStats } from './kit/stats.js';
+import { createStage } from './kit/stage.js';
+import { BOOK_ID, unlocked } from './kit/book.js';
+import { showShelf } from './kit/shelf.js';
 // Allocation-free two-dimensional length.
 const hypot2 = (a, b) => Math.sqrt(a * a + b * b);
 
@@ -33,7 +35,7 @@ const seedParam = parseInt(params.get('seed') ?? '', 10);
 const seed = Number.isFinite(seedParam) ? seedParam : CONFIG.DEFAULT_SEED;
 const quality = QUALITY[params.get('quality')] ? params.get('quality') : CONFIG.DEFAULT_QUALITY;
 const muted = params.get('mute') === '1';
-const showHint = false; // Cloud Valley has its own overlay UI (src/nilo/ui.js)
+const showHint = false; // the story kit has its own overlay UI (src/kit/ui.js)
 
 state.seed = seed;
 state.quality = quality;
@@ -65,14 +67,14 @@ async function boot() {
   // Gameplay progress is saved independently for each world seed.
   const game = createGame({ scene, renderer, world, wfc, traveller, follow, controls, lights, post, daynight, music, audio, life, assets, materials, seed, quality });
   follow.setAssistGate(game.modal);
-  // Cloud Valley: Nilo, Little Cloud and the story on top of the engine
-  const valley = await createValley({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, audio, music, views });
+  // The open book: its cast and story on top of the engine (src/kit, src/books)
+  const stage = await createStage({ scene, renderer, traveller, follow, world, wfc, daynight, game, controls, audio, music, views });
   // N: day / night, M: music on / off (keys only - no on-screen UI)
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyN' && valley.free) daynight.toggle(); // the story sets the time of day itself
+    if (e.code === 'KeyN' && stage.free) daynight.toggle(); // the story sets the time of day itself
     else if (e.code === 'KeyV' && !game.modal()) views.next();
-    // M (sound on / off) is handled by Cloud Valley (src/nilo/valley.js), which has its own music
+    // M (sound on / off) is handled by the story kit (src/kit/stage.js), which has its own music
   });
 
   // The tiles cast shadows through BatchedMeshes, everything else through plain meshes.
@@ -87,7 +89,7 @@ async function boot() {
   const _right = new THREE.Vector3();
 
   function update(dt) {
-    if (valley.paused) return; // Cloud Valley menu open: the page stands still
+    if (stage.paused) return; // menu open: the page stands still
     state.time = loop.time;
     state.frame = loop.frame;
     const input = controls.getInput(dt) || idle;
@@ -107,14 +109,14 @@ async function boot() {
     if (life) life.update(dt, p, follow.camera);
     if (animals) animals.update(dt);
     game.update(dt);
-    valley.update(dt);
+    stage.update(dt);
     lights.update(dt, traveller, follow.camera);
     materials.update(dt);
   }
 
   const shadowEvery = (QUALITY[quality] || {}).shadowEvery || 1; // phone tier: the shadow map is redrawn every other frame
   if (shadowEvery > 1) renderer.shadowMap.autoUpdate = false;
-  window.addEventListener('nilo:pace', (e) => loop.setStride(e.detail)); // valley.js: settle on a steady 30
+  window.addEventListener('nilo:pace', (e) => loop.setStride(e.detail)); // stage.js: settle on a steady 30
 
   function render(dt) {
     if (shadowEvery > 1 && loop.frame % shadowEvery === 0 && !window.__ptFreezeShadows) renderer.shadowMap.needsUpdate = true;
@@ -171,16 +173,18 @@ async function boot() {
   const rl = hypot2(_right.x, _right.z) || 1;
   state.listener.rightX = _right.x / rl; state.listener.rightZ = _right.z / rl;
   if (world.faceCamera) world.faceCamera();
-  valley.cloudSnap();
+  stage.buddySnap();
   if (life) life.update(0, traveller.position, follow.camera);
   lights.update(0, traveller, follow.camera);
   render(0);
   loop.start();
   // ?debug=1: expose the loop for scripted stepping / stills (tests and screenshots).
-  if (params.get('debug') === '1') window.__pt = { valley, loop, update, render, traveller, follow, controls, world, game, daynight, scene, renderer, views };
+  if (params.get('debug') === '1') window.__pt = { stage, loop, update, render, traveller, follow, controls, world, game, daynight, scene, renderer, views };
 }
 
-boot().catch((err) => {
+if (!BOOK_ID || !unlocked(BOOK_ID)) showShelf(); // no book named in the address, or one not opened yet: the shelf
+else boot().catch((err) => {
   console.error('[atlas] boot failed', err);
+  window.dispatchEvent(new CustomEvent('nilo:failed', { detail: String((err && err.message) || err) })); // index.html: try again
   throw err;
 });

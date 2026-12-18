@@ -1,9 +1,10 @@
-// Cloud Valley background music: two seamless loops made in the film score's style (tools/nilo/make_music.py),
-// day and night, crossfaded. Plays through the story's AudioContext (sfx.js) once the first tap has unlocked it.
+// Background music: the open book's seamless loops (public/books/<id>/music/<name>.mp3; its manifest gives the
+// length of each), usually day and night, crossfaded. Plays through the story's AudioContext (sfx.js) once the first tap has unlocked it.
 import { audioCtx } from './sfx.js';
+import { BOOK_BASE } from './book.js';
 
-const BASE = import.meta.env.BASE_URL + 'nilo/music/';
-const LOOPS = { day: 64, night: 48 }; // seconds of music in each file
+const BASE = BOOK_BASE + 'music/';
+let LOOPS = {}; // name -> seconds of music in the file
 const DELAY = 1105 / 44100; // mp3 encoder delay at the start of the file
 
 const bufs = {};
@@ -40,10 +41,12 @@ async function start(name) {
 }
 
 export const score = {
+  /** The open book's loops: { day: seconds, night: seconds }. */
+  setLoops(loops) { LOOPS = loops || {}; },
   /** Play the day or the night loop (crossfades); null stops. Needs the audio context (after the first tap). */
   play(name) {
     const ctx = audioCtx();
-    if (!ctx || name === want) return;
+    if (!ctx || name === want || (name && !LOOPS[name])) return;
     if (!out) { out = ctx.createGain(); out.gain.value = level * 0.55; out.connect(ctx.destination); }
     want = name;
     for (const [k, v] of Object.entries(voices)) {

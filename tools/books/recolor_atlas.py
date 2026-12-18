@@ -1,5 +1,5 @@
 """Cloud Valley repaint of the art atlas: autumn foliage -> spring greens, far hills / mountains -> the book's purple ridge.
-Run once from the repo root:  python3 tools/nilo/recolor_atlas.py <original atlas.webp>  (writes public/textures/art/atlas.webp).
+Run once from the repo root:  python3 tools/books/recolor_atlas.py <original atlas.webp>  (writes public/textures/art/atlas.webp).
 Only pixels inside the listed sprites' rectangles change; trunks, berries, roofs and ink keep their colours."""
 import json, sys
 import numpy as np

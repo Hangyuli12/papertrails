@@ -1,53 +1,14 @@
-// Spoken lines (Qwen3-TTS takes from the Cloud Valley film, plus three recorded for the game). Played through the
+// Spoken lines: one take per line of the open book (its manifest lists them: id -> text). Played through the
 // story's own AudioContext (sfx.js), which the Play button has already unlocked, so iPhone / iPad play them too.
 // A line is found by its text: the story keeps its subtitles, voice.js strips the markup and matches.
 import { audioCtx } from './sfx.js';
 import { score } from './score.js';
+import { BOOK_BASE } from './book.js';
 
-const BASE = import.meta.env.BASE_URL + 'nilo/voice/';
-const LINES = {
-  N1: 'Every morning in Cloud Valley, the windmill waited for one little dragon.',
-  N3: 'But Nilo’s little puffs were never very little.',
-  N4: 'Sometimes it blew away the baker’s hat, too!',
-  N5: 'He filled his cheeks.',
-  N6: 'Nilo took another breath.',
-  N7: 'Nilo covered his mouth. Air puffed out of his nose.',
-  N8: 'Nilo sat beside her.',
-  N9: 'They waited for the wind. A ladybug climbed a leaf.',
-  N10: 'Nilo blew on the dandelion. One seed came loose.',
-  N11: 'It landed on his nose.',
-  N12: 'Nilo held his breath. The seed fell off.',
-  N13: 'Nilo breathed out. Up they went, side by side.',
-  N14: 'This time, Nilo waited.',
-  N15: 'And that was the littlest puff of all.',
-  L1: 'A little one. Got it!',
-  L2: 'Oops.',
-  L3: 'Of course!',
-  L4: 'Oops! I can fix that.',
-  L5: 'Oh! I thought you wanted a push.',
-  L6: 'I’m not very good at little puffs.',
-  L7: 'I’d like that.',
-  C1: 'I can’t find my family.',
-  C2: 'I think they flew over that ridge. Would you mind—',
-  C3: 'Wait!',
-  C4: 'Will you come with me? I’m scared to go alone.',
-  C5: 'I just wanted you.',
-  C6: 'We could practice!',
-  C7: 'Maybe a tiny puff. Just enough for one seed.',
-  C8: 'Don’t sneeze!',
-  C9: 'Could you blow a breeze as soft as a sigh?',
-  C10: 'There they are!',
-  C11: 'Would you mind—',
-  C12: '—staying for the sunset?',
-  B1: 'Good morning, Nilo! Just a little one today!',
-  B2: 'My hat! …Not again.',
-  B3: 'Thank you, Nilo!',
-  G1: 'Under the stars, something white was caught in a little tree.',
-  G2: 'The baker’s hat!',
-  G3: 'Can you send it home? Gently…',
-};
+const BASE = BOOK_BASE + 'voice/';
+let LINES = {}; // id -> text (the open book's lines; public/books/<id>/voice/<id>.mp3)
+let BY_TEXT = new Map();
 const norm = (t) => t.replace(/<[^>]+>/g, '').toLowerCase().replace(/[^a-z ]+/g, '').replace(/\s+/g, ' ').trim();
-const BY_TEXT = new Map(Object.entries(LINES).map(([id, t]) => [norm(t), id]));
 
 const buffers = new Map(); // id -> Promise<AudioBuffer|null>
 let gain = null;
@@ -66,6 +27,8 @@ function load(id) {
 }
 
 export const voice = {
+  /** The open book's lines: { id: text }. */
+  setLines(lines) { LINES = lines || {}; BY_TEXT = new Map(Object.entries(LINES).map(([id, t]) => [norm(t), id])); },
   /** The voice id for a line of text, or null. */
   idFor(text) { return BY_TEXT.get(norm(text)) || null; },
   /** Fetch and decode every line in the background (after the first tap, when the context exists). */
